@@ -499,6 +499,22 @@ All endpoints in this section are public (no auth). Response locale is resolved 
 
 ---
 
+#### `GET /api/v1/products/best-sellers`
+**Auth:** Public
+**Summary:** Best sellers for the homepage strip. Same `ProductSummaryResponse` items, envelope, `Accept-Language` handling and paging as `new-arrivals`.
+
+**Query params:** `page` (default 0), `size` (default 12, capped 60).
+
+**Ranking.** Units sold = sum over order lines of `quantity - quantityReturned` (returned units are netted out). A line counts unless its order's fulfilment status is `CANCELLED`, `RETURNED`, `RETURNED_TO_SELLER` or `REFUSED_ON_DELIVERY`; every other status counts, including `PENDING` and `PARTIALLY_RETURNED`. Only `ACTIVE`, non-archived products appear (a product unpublished or archived after selling drops out). Order: units sold descending, ties newest product first. One aggregate query; no per-product queries.
+
+**Fill.** Products with sales come first. If fewer products than `size` have sales, the page is topped up (and later pages continue) with the remaining visible products, **featured first, then newest** — so the strip is never empty, even on a store with no orders yet. `totalElements` is therefore the number of all visible products, not only those with sales; the response does not mark which items were genuinely ranked.
+
+**Success response `200`:** same envelope as `GET /api/v1/products` (`content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last`, `empty`).
+
+There is no `sort=best_selling` on `GET /api/v1/products`.
+
+---
+
 ### VariantController
 
 #### `GET /api/v1/variants/{id}/availability`
@@ -1985,6 +2001,47 @@ Base paths: `/api/v1/shipping`, `/api/v1/geo`, `/api/v1/admin/shipping`
 Response language follows `Accept-Language` (`ar` default, or `en`) — not a query parameter.
 
 ### ShippingController
+
+#### `GET /api/v1/shipping/governorates`
+**Auth:** Public. **No cart, no guest token.**
+**Summary:** Delivery fee and delivery estimate for every governorate we deliver to — for "delivery in X–Y days / shipping cost" on the product page. Response language follows `Accept-Language`.
+
+**Query params:** `sizeClass` — optional, `SMALL` \| `MEDIUM` \| `LARGE`; pass the product's `shippingSizeClass`. Any other value → `400 INVALID_PARAMETER`.
+
+**What `shippingCost` is.** The zone's configured fee for **one unit** of `sizeClass`, capped at the zone's `maxShippingCost`. It is the **base fee only**: it does not include quantity (the cart multiplies per unit and caps the total), the COD fee, or assembly. Weight and the old free-shipping threshold are not used anywhere in shipping, so they do not appear. With no `sizeClass`, `shippingCost` is the cheapest size's fee ("from" price) and `sizeClass` is absent. The price for a real cart still comes from `POST /api/v1/shipping/quote`; it uses the same rates and cap.
+
+**Free.** `free` is `true` exactly when `shippingCost` is `0`. Shipping is free only where the governorate's configured fee is 0 (today Cairo, Giza, Qalyubia for every size); it is never free "in general".
+
+**Closed governorates are omitted** (in no zone, or in a zone with no active rate — the cases where quote and checkout answer `GOVERNORATE_NOT_SERVED`; today South Sinai, Aswan, Luxor). If the customer's governorate is absent from this list, treat it as not served. For the address form's full list with `served: false` entries use `GET /api/v1/geo/governorates`. Order: display order.
+
+**Success response `200`** — array (not paginated) of:
+```json
+{
+  "id": 4, "code": "ALX", "name": "Alexandria", "zoneName": "Alexandria",
+  "sizeClass": "MEDIUM", "shippingCost": 250.0000, "free": false,
+  "shippingRates": [
+    { "sizeClass": "LARGE", "unitCost": 450.0000 },
+    { "sizeClass": "MEDIUM", "unitCost": 250.0000 },
+    { "sizeClass": "SMALL", "unitCost": 120.0000 }
+  ],
+  "maxShippingCost": 1500.0000, "deliveryDaysMin": 2, "deliveryDaysMax": 4
+}
+```
+| Field | Type | Nullable |
+|---|---|---|
+| `id` | number | no |
+| `code` | string | no |
+| `name`, `zoneName` | string (localized) | no |
+| `sizeClass` | `SMALL`\|`MEDIUM`\|`LARGE` | yes — absent when the param was not sent |
+| `shippingCost` | number, EGP, 4 decimals | yes — null only when the zone has no rate for the requested size (then `free` is `false`) |
+| `free` | boolean | no |
+| `shippingRates` | array of `{sizeClass, unitCost}` | no |
+| `maxShippingCost` | number | yes — null when the zone is uncapped |
+| `deliveryDaysMin`, `deliveryDaysMax` | integer | no |
+
+**Errors:** `400 INVALID_PARAMETER` (bad `sizeClass`). No auth errors; no 404/409 — a closed governorate is simply not in the list.
+
+---
 
 #### `POST /api/v1/shipping/quote`
 **Auth:** Public — no token required even for signed-in customers, used during guest checkout.
