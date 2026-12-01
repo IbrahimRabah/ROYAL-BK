@@ -11,7 +11,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 /**
- * Sends HTML email. Gmail SMTP for now (500/day free, {@code spring.mail.*}) — the
+ * Sends HTML email through the store mailbox info@royal-iron.com (Hostinger SMTP, {@code spring.mail.*}) — the
  * only thing that changes when this moves to a transactional provider (SES, Postmark)
  * is configuration, because nothing outside this class talks to {@link JavaMailSender}
  * directly.

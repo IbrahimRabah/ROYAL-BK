@@ -30,16 +30,18 @@ spring:
   jackson:
     default-property-inclusion: non_null
 
-  # Gmail SMTP, 500 messages/day free — enough to start. MAIL_USERNAME is the
-  # Gmail address; MAIL_PASSWORD is a 16-character Gmail App Password, not the
-  # account password (Google account settings -> Security -> App passwords —
-  # requires 2-Step Verification to be on).
-  # Both default to empty so a dev box without Gmail credentials still boots —
+  # The store mailbox info@royal-iron.com is hosted at Hostinger (the domain's MX
+  # records point to mx1/mx2.hostinger.com), so mail goes out through Hostinger SMTP.
+  # MAIL_USERNAME is the full mailbox address (info@royal-iron.com) and is also the
+  # From address customers see and reply to; MAIL_PASSWORD is that mailbox's
+  # password (hPanel -> Emails -> the mailbox). MAIL_HOST / MAIL_PORT override the
+  # server if the mailbox ever moves (Gmail: smtp.gmail.com / 587 with an App Password).
+  # Username/password default to empty so a dev box without credentials still boots —
   # MailService.sendHtml() catches and logs a send failure rather than
   # propagating it, so checkout is never blocked by a missing/invalid mail setup.
   mail:
-    host: smtp.gmail.com
-    port: 587
+    host: ${MAIL_HOST:smtp.hostinger.com}
+    port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     properties:
@@ -70,7 +72,7 @@ server:
 
 management:
   health:
-    # A Gmail outage or missing credentials must not fail liveness/readiness —
+    # A mail-server outage or missing credentials must not fail liveness/readiness —
     # MailService already swallows send failures rather than blocking checkout,
     # so the health indicator agreeing with that is the actual contract.
     mail:
