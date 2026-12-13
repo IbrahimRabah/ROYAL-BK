@@ -230,6 +230,17 @@ class PurchaseJourneyIntegrationTest {
         assertThat(stock().getQtyOnHand()).isEqualTo(OPENING_STOCK);
         assertThat(stock().getQtyReserved()).isEqualTo(2);
 
+        // Being prepared for shipping: the invoice issues itself now, so it can be printed
+        // and handed to the customer with the goods.
+        Invoice invoice = invoiceRepository.findActiveByOrderId(orderId).orElse(null);
+        assertThat(invoice)
+                .as("reaching PROCESSING must produce an invoice with no further action")
+                .isNotNull();
+        assertThat(invoice.getInvoiceNumber()).startsWith("RYL-INV-");
+        assertThat(invoice.getSequenceNumber()).isPositive();
+        assertThat(orderService.getForAdmin(orderId, "ar").invoiceNumber())
+                .isEqualTo(invoice.getInvoiceNumber());
+
         // ---- 4. Ship. The hold becomes a real reduction. ----
         advance(orderId, FulfillmentStatus.SHIPPED);
 
@@ -243,22 +254,13 @@ class PurchaseJourneyIntegrationTest {
                         + "available to anyone else while held")
                 .isEqualTo(OPENING_STOCK - 2);
 
-        // Not delivered yet, so there is no invoice — the response must say so
-        // plainly rather than the field silently being missing from the DTO.
-        assertThat(orderService.getForAdmin(orderId, "ar").invoiceNumber())
-                .as("no invoice before delivery")
-                .isNull();
-
-        // ---- 5. Deliver. The invoice issues itself. ----
+        // ---- 5. Deliver. The order keeps the invoice it got at PROCESSING: no second number. ----
         advance(orderId, FulfillmentStatus.OUT_FOR_DELIVERY);
         advance(orderId, FulfillmentStatus.DELIVERED);
 
-        Invoice invoice = invoiceRepository.findActiveByOrderId(orderId).orElse(null);
-        assertThat(invoice)
-                .as("delivery must produce an invoice with no further action")
-                .isNotNull();
-        assertThat(invoice.getInvoiceNumber()).startsWith("RYL-INV-");
-        assertThat(invoice.getSequenceNumber()).isPositive();
+        assertThat(invoiceRepository.findActiveByOrderId(orderId).map(Invoice::getId))
+                .as("delivery must not issue another invoice")
+                .contains(invoice.getId());
 
         // The customer needs this number to build GET /me/invoices/{invoiceNumber}/pdf.
         OrderResponse afterDelivery = orderService.getForAdmin(orderId, "ar");

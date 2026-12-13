@@ -181,19 +181,23 @@ public class OrderService {
         // it, so this flush comes before issuing.
         orderRepository.saveAndFlush(order);
 
-        if (to == FulfillmentStatus.DELIVERED) {
+        if (to == FulfillmentStatus.PROCESSING || to == FulfillmentStatus.SHIPPED
+                || to == FulfillmentStatus.OUT_FOR_DELIVERY || to == FulfillmentStatus.DELIVERED) {
             /*
-             * Invoices are issued on DELIVERY, not on confirmation.
+             * Invoices are issued when the order is being prepared for shipping (PROCESSING), so the
+             * printed invoice goes out with the goods and is handed to the customer on delivery.
+             * The later statuses are listed too for orders that were already past PROCESSING when
+             * this rule changed; issuing is idempotent, so an order keeps its one invoice.
              *
-             * With cash on delivery, refusal and failed delivery are common. An
-             * invoice raised for a sale that never happened needs a credit note to
-             * undo it — accounting complexity with no upside, and it would put gaps
-             * of meaning (though not of number) in the sequence.
-             *
-             * Inside the same transaction on purpose: if numbering fails, the
-             * delivery is not recorded either, and the two stay consistent.
+             * Inside the same transaction on purpose: if numbering fails, the move is not
+             * recorded either, and the two stay consistent.
              */
             invoiceService.issueForOrder(order.getId());
+        } else if (to == FulfillmentStatus.CANCELLED || to == FulfillmentStatus.RETURNED_TO_SELLER) {
+            // The sale did not happen (cancelled while packing, or refused and brought back):
+            // void its invoice. The number stays consumed and the cancelled invoice stays on record.
+            invoiceService.voidForOrder(order.getId(), "Order " + to.name()
+                    + (note == null || note.isBlank() ? "" : ": " + note), actorId);
         }
 
         historyRepository.save(OrderStatusHistory.of(order, StatusKind.FULFILLMENT,

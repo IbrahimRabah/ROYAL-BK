@@ -46,18 +46,22 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     boolean existsByOrderIdAndStatus(Long orderId, InvoiceStatus status);
 
     /**
-     * Delivered orders that were never invoiced.
+     * Orders from PROCESSING onwards that have no live invoice.
      *
-     * <p>The safety net. Auto-issue runs inside the delivery transaction, so a
-     * failure there rolls the delivery back — but a manual database edit, or an
-     * order delivered before this module existed, still leaves a hole. This finds it.
+     * <p>The safety net. Auto-issue runs inside the status-change transaction, so a
+     * failure there rolls the move back — but a manual database edit, or an order
+     * that moved before this rule existed, still leaves a hole. This finds it.
      */
     @Query("""
             select o.id from CustomerOrder o
-            where o.fulfillmentStatus = com.velora.api.order.domain.FulfillmentStatus.DELIVERED
+            where o.fulfillmentStatus in (com.velora.api.order.domain.FulfillmentStatus.PROCESSING,
+                    com.velora.api.order.domain.FulfillmentStatus.SHIPPED,
+                    com.velora.api.order.domain.FulfillmentStatus.OUT_FOR_DELIVERY,
+                    com.velora.api.order.domain.FulfillmentStatus.DELIVERY_FAILED,
+                    com.velora.api.order.domain.FulfillmentStatus.DELIVERED)
               and not exists (select 1 from Invoice i where i.order.id = o.id
                             and i.status <> com.velora.api.invoice.domain.InvoiceStatus.CANCELLED)
-            order by o.deliveredAt asc
+            order by o.id asc
             """)
     List<Long> findDeliveredOrderIdsWithoutInvoice();
 

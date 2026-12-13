@@ -72,6 +72,16 @@ public enum FulfillmentStatus {
                 || this == SHIPPED || this == OUT_FOR_DELIVERY || this == DELIVERY_FAILED;
     }
 
+    /**
+     * The order can carry an invoice: from PROCESSING (being packed, ready to ship) onwards, while the
+     * sale is still on. The invoice is printed and handed over with the goods, so it must exist before
+     * the order leaves; cancelled and returned-to-seller orders have their invoice voided.
+     */
+    public boolean isInvoiceable() {
+        return this == PROCESSING || this == SHIPPED || this == OUT_FOR_DELIVERY
+                || this == DELIVERY_FAILED || this == DELIVERED;
+    }
+
     /** Stock has left the building. */
     public boolean isDispatched() {
         return this == SHIPPED || this == OUT_FOR_DELIVERY || this == DELIVERED

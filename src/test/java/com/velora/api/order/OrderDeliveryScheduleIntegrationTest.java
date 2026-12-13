@@ -224,18 +224,19 @@ class OrderDeliveryScheduleIntegrationTest {
         orderService.scheduleDelivery(orderId, inDays(10, 10), "agreed by phone", staffId, "ar");
         assertThat(statusOf(orderId)).as("setting the date does not move the status").isEqualTo(AWAITING_SCHEDULE);
 
+        assertThat(invoiceNumberOf(orderId)).as("no invoice before PROCESSING").isNull();
         advance(orderId, PROCESSING);
         assertThat(stock().getQtyReserved()).as("still held while it is being packed").isEqualTo(2);
+        String invoiceNumber = invoiceNumberOf(orderId);
+        assertThat(invoiceNumber).as("PROCESSING issues the invoice, to go out with the goods").isNotNull();
 
         advance(orderId, SHIPPED);
         assertThat(stock().getQtyOnHand()).as("SHIPPED takes the stock for good").isEqualTo(OPENING_STOCK - 2);
         assertThat(stock().getQtyReserved()).isZero();
 
-        assertThat(invoiceNumberOf(orderId)).as("no invoice before delivery").isNull();
         advance(orderId, OUT_FOR_DELIVERY);
-        assertThat(invoiceNumberOf(orderId)).isNull();
         advance(orderId, DELIVERED);
-        assertThat(invoiceNumberOf(orderId)).as("DELIVERED issues the invoice").isNotNull();
+        assertThat(invoiceNumberOf(orderId)).as("the same invoice all the way to delivery").isEqualTo(invoiceNumber);
 
         List<String> timeline = orderService.getForAdmin(orderId, "ar").timeline().stream()
                 .map(t -> t.to()).toList();

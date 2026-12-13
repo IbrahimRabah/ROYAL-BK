@@ -72,8 +72,8 @@ public class AdminInvoiceController {
 
     @Operation(summary = "Issue an invoice manually",
             description = """
-                    Invoices are issued automatically on delivery. This exists for the
-                    orders that slipped through — delivered before this module existed,
+                    Invoices are issued automatically when an order reaches PROCESSING. This exists for the
+                    orders that slipped through — moved on before this rule existed,
                     or fixed up by hand in the database.
 
                     Idempotent: an order that already has a live (non-cancelled) invoice
@@ -101,10 +101,10 @@ public class AdminInvoiceController {
                 invoiceService.cancel(invoiceId, request.reason(), principal.id()).getId());
     }
 
-    @Operation(summary = "Delivered orders with no invoice",
+    @Operation(summary = "Orders being prepared or later with no invoice",
             description = """
                     A reconciliation check that should always return an empty list.
-                    Anything here is an order that was delivered without being invoiced —
+                    Anything here is an order past PROCESSING that has no live invoice —
                     issue it with POST /issue/{orderId}.
                     """)
     @GetMapping("/reconciliation/uninvoiced")

@@ -90,9 +90,9 @@ public class InvoiceService {
     // ------------------------------------------------------------------- issue
 
     /**
-     * Issues the invoice for a delivered order.
+     * Issues the invoice for an order that is being prepared for shipping or is further along.
      *
-     * <p>Called automatically when an order reaches DELIVERED, and available manually
+     * <p>Called automatically when an order reaches PROCESSING, and available manually
      * for the orders that slipped through. Idempotent: a second call returns the
      * existing invoice rather than burning another number.
      */
@@ -123,9 +123,9 @@ public class InvoiceService {
         CustomerOrder order = orderRepository.findWithItemsById(orderId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
 
-        if (order.getFulfillmentStatus() != FulfillmentStatus.DELIVERED) {
+        if (!order.getFulfillmentStatus().isInvoiceable()) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION,
-                    "An invoice is issued on delivery. This order is " 
+                    "An invoice is issued once the order is being prepared for shipping. This order is "
                             + order.getFulfillmentStatus());
         }
 
@@ -217,6 +217,16 @@ public class InvoiceService {
     // ---------------------------------------------------------------- cancel
 
     /**
+     * Voids the order's live invoice, if it has one: used when an invoiced order is cancelled or
+     * comes back to the seller. Does nothing for an order that was never invoiced.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void voidForOrder(Long orderId, String reason, Long actorId) {
+        invoiceRepository.findActiveByOrderId(orderId)
+                .ifPresent(invoice -> cancel(invoice.getId(), reason, actorId));
+    }
+
+    /**
      * Voids an invoice. The number stays consumed and the row stays in place — a
      * cancelled invoice still has to be explainable to an auditor.
      */
@@ -289,7 +299,7 @@ public class InvoiceService {
         return invoiceRepository.existsByOrderIdAndStatus(orderId, InvoiceStatus.CANCELLED);
     }
 
-    /** Delivered orders with no invoice. Should always be empty. */
+    /** Orders being prepared, on their way or delivered, with no invoice. Should always be empty. */
     @Transactional(readOnly = true)
     public List<Long> findUninvoicedDeliveredOrders() {
         return invoiceRepository.findDeliveredOrderIdsWithoutInvoice();
@@ -297,8 +307,8 @@ public class InvoiceService {
 
     /**
      * The number for {@code GET /me/invoices/{invoiceNumber}/pdf}, or {@code null} if
-     * the order has not reached DELIVERED yet — invoices are issued on delivery, not
-     * on confirmation, so this is legitimately absent for most open orders.
+     * the order has not reached PROCESSING yet — invoices are issued when the order is
+     * prepared for shipping, not on confirmation, so this is legitimately absent for new orders.
      */
     @Transactional(readOnly = true)
     public String findInvoiceNumberForOrder(Long orderId) {
