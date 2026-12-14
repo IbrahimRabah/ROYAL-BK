@@ -26,8 +26,9 @@ import org.springframework.stereotype.Component;
 /**
  * Reads an uploaded workbook and lets through ONLY a file shaped like the downloaded template.
  *
- * <p>The template is the furniture workbook itself: the main sheet «كرسي البار» and the «SEO» sheet,
- * each with its header row. Both header rows have to match {@link ImportTemplate}, cell for cell and in
+ * <p>The template is the furniture workbook itself: the main sheet and the «SEO» sheet, each with its
+ * header row. The main sheet may have any name (the template calls it «كرسي البار»): it is the first sheet
+ * whose header row matches the template's main columns. Both header rows have to match {@link ImportTemplate}, cell for cell and in
  * order. A renamed, moved, missing or extra column fails the whole file with
  * {@link ErrorCode#IMPORT_TEMPLATE_MISMATCH} and a message naming each difference. Nothing is guessed
  * or repaired. Any other sheet in the workbook (the English mirror, the dropdown lists, review notes)
@@ -77,12 +78,11 @@ public class ImportSheetReader {
         }
 
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(content))) {
-            org.apache.poi.ss.usermodel.Sheet main = workbook.getSheet(ImportTemplate.SHEET_MAIN);
             org.apache.poi.ss.usermodel.Sheet seo = workbook.getSheet(ImportTemplate.SHEET_SEO);
-            if (main == null || seo == null) {
-                throw mismatch("The sheet «" + (main == null ? ImportTemplate.SHEET_MAIN : ImportTemplate.SHEET_SEO)
-                        + "» is missing");
+            if (seo == null) {
+                throw mismatch("The sheet «" + ImportTemplate.SHEET_SEO + "» is missing");
             }
+            org.apache.poi.ss.usermodel.Sheet main = findMainSheet(workbook, seo);
             int mainWidth = checkHeader(main, Sheet.MAIN);
             checkHeader(seo, Sheet.SEO);
             return readRows(main, seo, mainWidth);
@@ -98,10 +98,53 @@ public class ImportSheetReader {
     // ----------------------------------------------------------------------- header
 
     /**
+     * The main sheet is found by its header row, not its name: the template calls it «كرسي البار», but a
+     * workbook of mirrors or desks may name it after its own products. The first sheet (other than «SEO»)
+     * whose header row matches the template is the main sheet. When none matches, the error describes the
+     * sheet that was most likely meant: the one still named «كرسي البار», else the first sheet.
+     */
+    private org.apache.poi.ss.usermodel.Sheet findMainSheet(Workbook workbook,
+                                                           org.apache.poi.ss.usermodel.Sheet seo) {
+        org.apache.poi.ss.usermodel.Sheet first = null;
+        for (org.apache.poi.ss.usermodel.Sheet sheet : workbook) {
+            if (sheet == seo) {
+                continue;
+            }
+            if (first == null) {
+                first = sheet;
+            }
+            if (headerProblems(sheet, Sheet.MAIN).problems().isEmpty()) {
+                return sheet;
+            }
+        }
+        org.apache.poi.ss.usermodel.Sheet named = workbook.getSheet(ImportTemplate.SHEET_MAIN);
+        if (named == null && first == null) {
+            throw mismatch("The products sheet (the one with the template's main columns) is missing");
+        }
+        return named != null ? named : first;
+    }
+
+    private record HeaderCheck(int width, List<String> problems) {
+    }
+
+    /**
      * Checks the header row and returns how many columns the sheet carries: the template's own, plus those of
      * its optional columns that the sheet has (a workbook without them is valid).
      */
     private int checkHeader(org.apache.poi.ss.usermodel.Sheet sheet, Sheet which) {
+        HeaderCheck check = headerProblems(sheet, which);
+        List<String> problems = check.problems();
+        if (!problems.isEmpty()) {
+            String shown = String.join("; ", problems.subList(0, Math.min(problems.size(), MAX_PROBLEMS_SHOWN)));
+            String more = problems.size() > MAX_PROBLEMS_SHOWN
+                    ? " (and " + (problems.size() - MAX_PROBLEMS_SHOWN) + " more)" : "";
+            throw mismatch("In the sheet «" + sheet.getSheetName() + "» the header row differs from the "
+                    + "template: " + shown + more);
+        }
+        return check.width();
+    }
+
+    private HeaderCheck headerProblems(org.apache.poi.ss.usermodel.Sheet sheet, Sheet which) {
         String[] core = ImportTemplate.headers(which);
         String[] optional = ImportTemplate.optionalHeaders(which);
         Row header = sheet.getRow(0);
@@ -135,15 +178,7 @@ public class ImportSheetReader {
                 problems.add("column " + letter + " is «" + got + "», expected «" + want + "»");
             }
         }
-
-        if (!problems.isEmpty()) {
-            String shown = String.join("; ", problems.subList(0, Math.min(problems.size(), MAX_PROBLEMS_SHOWN)));
-            String more = problems.size() > MAX_PROBLEMS_SHOWN
-                    ? " (and " + (problems.size() - MAX_PROBLEMS_SHOWN) + " more)" : "";
-            throw mismatch("In the sheet «" + ImportTemplate.sheetName(which) + "» the header row differs from the "
-                    + "template: " + shown + more);
-        }
-        return expected.length;
+        return new HeaderCheck(expected.length, problems);
     }
 
     // ------------------------------------------------------------------------- rows

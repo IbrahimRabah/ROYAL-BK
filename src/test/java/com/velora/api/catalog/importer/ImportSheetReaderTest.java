@@ -209,6 +209,34 @@ class ImportSheetReaderTest {
     }
 
     @Test
+    @DisplayName("The main sheet may have any name: it is found by its header row")
+    void renamedMainSheetIsFoundByHeaders() {
+        List<RawRow> rows = reader.read(ImportWorkbooks.empty(wb -> {
+            ImportWorkbooks.put(wb, 1, ImportWorkbooks.row("sku", "MI101", "category", "مرايات", "price", "4899"));
+            wb.setSheetName(wb.getSheetIndex(ImportTemplate.SHEET_MAIN), "مرايات");
+            // A sheet before it that is not shaped like the template does not stop it being found.
+            wb.setSheetOrder(wb.createSheet("ملاحظات").getSheetName(), 0);
+        }));
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).get("sku")).isEqualTo("MI101");
+        assertThat(rows.get(0).get("price")).isEqualTo("4899");
+    }
+
+    @Test
+    @DisplayName("A renamed main sheet with a wrong header is refused, and the message names that sheet")
+    void renamedMainSheetWithWrongHeader() {
+        BusinessException e = rejected(ImportWorkbooks.empty(wb -> {
+            main(wb).getRow(0).getCell(1).setCellValue("الاسم");
+            wb.setSheetName(wb.getSheetIndex(ImportTemplate.SHEET_MAIN), "مرايات");
+            wb.setSheetOrder("مرايات", 0);
+        }));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.IMPORT_TEMPLATE_MISMATCH);
+        assertThat(e.getMessage()).contains("«مرايات»").contains("column B").contains("الاسم");
+    }
+
+    @Test
     @DisplayName("Sheets the template does not use, and extra sheets of the original workbook, are ignored")
     void otherSheetsAreIgnored() {
         List<RawRow> rows = reader.read(ImportWorkbooks.empty(wb -> {
