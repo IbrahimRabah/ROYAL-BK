@@ -99,6 +99,9 @@ public enum AuditAction {
     /** An announcement-bar message was created, edited, switched on or off, reordered or deleted. */
     ANNOUNCEMENT_CHANGED,
 
+    /** A home-page slide was created, edited, given an image, switched on or off, reordered or deleted. */
+    HERO_SLIDE_CHANGED,
+
     /** Seller legal details changed — these end up printed on invoices. */
     STORE_PROFILE_CHANGED;
 

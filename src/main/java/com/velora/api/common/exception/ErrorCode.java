@@ -72,6 +72,7 @@ public enum ErrorCode {
     PROMOTION_IN_USE("This discount is used by orders or an announcement. End it instead of deleting it", HttpStatus.CONFLICT),
     PROMOTION_ALREADY_ENDED("This discount has already ended. Change its dates first", HttpStatus.CONFLICT),
     ANNOUNCEMENT_NOT_FOUND("Announcement not found", HttpStatus.NOT_FOUND),
+    HERO_SLIDE_NOT_FOUND("Slide not found", HttpStatus.NOT_FOUND),
 
     // ---- identity ----
     INVALID_CREDENTIALS("Invalid phone/email or password", HttpStatus.UNAUTHORIZED),

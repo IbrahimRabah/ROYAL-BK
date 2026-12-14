@@ -2,8 +2,10 @@ package com.velora.api.marketing.web;
 
 import com.velora.api.catalog.web.LocaleResolver;
 import com.velora.api.marketing.dto.PublicAnnouncementResponse;
+import com.velora.api.marketing.dto.PublicHeroSlideResponse;
 import com.velora.api.marketing.dto.PublicPromotionResponse;
 import com.velora.api.marketing.service.AnnouncementService;
+import com.velora.api.marketing.service.HeroSlideService;
 import com.velora.api.marketing.service.PromotionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,10 +22,21 @@ public class MarketingPublicController {
 
     private final AnnouncementService announcementService;
     private final PromotionService promotionService;
+    private final HeroSlideService heroSlideService;
 
-    public MarketingPublicController(AnnouncementService announcementService, PromotionService promotionService) {
+    public MarketingPublicController(AnnouncementService announcementService, PromotionService promotionService,
+                                     HeroSlideService heroSlideService) {
         this.announcementService = announcementService;
         this.promotionService = promotionService;
+        this.heroSlideService = heroSlideService;
+    }
+
+    @Operation(summary = "The home page slides to show right now, in order",
+            description = "Only slides that are on, inside their dates and have a picture. Empty when there are none: "
+                    + "the storefront then shows its built-in picture.")
+    @GetMapping("/hero-slides/active")
+    public List<PublicHeroSlideResponse> heroSlides(HttpServletRequest request) {
+        return heroSlideService.active(LocaleResolver.resolve(request));
     }
 
     @Operation(summary = "The announcement messages to show right now, in order",
