@@ -86,6 +86,8 @@ class PortfolioIntegrationTest {
         jdbc.query("SELECT url FROM portfolio_image WHERE portfolio_item_id IN "
                 + "(SELECT id FROM portfolio_item WHERE slug LIKE ?)",
                 rs -> { imageKeys.add(rs.getString(1)); }, "%" + tag + "%");
+        jdbc.query("SELECT catalog_url FROM portfolio_item WHERE slug LIKE ? AND catalog_url IS NOT NULL",
+                rs -> { imageKeys.add(rs.getString(1)); }, "%" + tag + "%");
         imageKeys.forEach(storageService::delete);
         jdbc.update("DELETE FROM portfolio_image WHERE portfolio_item_id IN "
                 + "(SELECT id FROM portfolio_item WHERE slug LIKE ?)", "%" + tag + "%");
@@ -336,6 +338,61 @@ class PortfolioIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get(ADMIN).with(signedIn("CUSTOMER"))).andExpect(status().isForbidden());
         mvc.perform(delete(ADMIN + "/1").with(signedIn("CUSTOMER"))).andExpect(status().isForbidden());
+    }
+
+    // ================================================================= catalogue
+
+    @Test
+    @DisplayName("A PDF catalogue is stored, shown on the public page, replaced, and removed with its file")
+    void pdfCatalogue() throws Exception {
+        long id = create(title(), null);
+        byte[] pdf = "%PDF-1.4\n% test\n%%EOF".getBytes();
+
+        String json = mvc.perform(multipart(ADMIN + "/{id}/catalog", id)
+                        .file(new MockMultipartFile("file", "C:\\docs\\كتالوج البوابات.pdf", "application/pdf", pdf))
+                        .with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.catalogName").value("كتالوج البوابات.pdf"))
+                .andReturn().getResponse().getContentAsString();
+        String first = jdbc.queryForObject("SELECT catalog_url FROM portfolio_item WHERE id = ?", String.class, id);
+        assertThat(first).startsWith("portfolio-catalogs/").endsWith(".pdf");
+        assertThat(storageService.exists(first)).isTrue();
+        assertThat((String) JsonPath.read(json, "$.catalogUrl")).endsWith(first);
+
+        setPublished(id, true);
+        mvc.perform(get(PUBLIC + "/{slug}", slugOf(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.catalogName").value("كتالوج البوابات.pdf"));
+
+        // Replacing deletes the old file.
+        mvc.perform(multipart(ADMIN + "/{id}/catalog", id)
+                        .file(new MockMultipartFile("file", "", "application/pdf", pdf)).with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.catalogName").value(org.hamcrest.Matchers.endsWith(".pdf")));
+        String second = jdbc.queryForObject("SELECT catalog_url FROM portfolio_item WHERE id = ?", String.class, id);
+        assertThat(second).isNotEqualTo(first);
+        assertThat(storageService.exists(first)).isFalse();
+
+        mvc.perform(delete(ADMIN + "/{id}/catalog", id).with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.catalogUrl").doesNotExist());
+        assertThat(storageService.exists(second)).isFalse();
+    }
+
+    @Test
+    @DisplayName("A file that is not a PDF is refused as a catalogue, whatever its name")
+    void catalogueMustBePdf() throws Exception {
+        long id = create(title(), null);
+        mvc.perform(multipart(ADMIN + "/{id}/catalog", id)
+                        .file(new MockMultipartFile("file", "cat.pdf", "application/pdf", TestImages.html()))
+                        .with(admin()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_FILE_TYPE"));
+        mvc.perform(multipart(ADMIN + "/{id}/catalog", id)
+                        .file(new MockMultipartFile("file", "cat.pdf", "application/pdf", "%PDF-1.4".getBytes()))
+                        .with(signedIn("CUSTOMER")))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT catalog_url FROM portfolio_item WHERE id = ?", String.class, id)).isNull();
     }
 
     // =================================================================== images

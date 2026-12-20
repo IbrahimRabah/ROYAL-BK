@@ -52,6 +52,20 @@ class ImportTemplateTest {
     }
 
     @Test
+    @DisplayName("The template says which of the three price columns is the final price")
+    void finalPriceIsExplained() throws IOException {
+        String finalColumn = ImportTemplate.columnLetter(ImportTemplate.column("price").index());
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(ImportWorkbooks.template()))) {
+            for (String key : new String[] {"price", "price_ag", "price_seo"}) {
+                ImportTemplate.Column column = ImportTemplate.column(key);
+                Row header = wb.getSheet(ImportTemplate.sheetName(column.sheet())).getRow(0);
+                assertThat(header.getCell(column.index()).getCellComment().getString().getString())
+                        .as(key).contains("السعر النهائي", finalColumn);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Every column key is unique and points inside its sheet")
     void columnsAreConsistent() {
         Set<String> keys = new HashSet<>();

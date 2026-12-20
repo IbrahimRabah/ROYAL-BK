@@ -18,6 +18,10 @@ import com.velora.api.catalog.dto.admin.SpecificationAdminResponse;
 import com.velora.api.catalog.dto.admin.TranslationRequest;
 import com.velora.api.catalog.repository.AttributeRepository;
 import com.velora.api.catalog.repository.CategoryRepository;
+import com.velora.api.catalog.repository.ProductRepository;
+import com.velora.api.catalog.mapper.CatalogMapper;
+import com.velora.api.catalog.dto.ProductSummaryResponse;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.velora.api.catalog.service.ProductQueryService;
 import com.velora.api.common.exception.BusinessException;
 import java.util.List;
@@ -56,6 +60,9 @@ class ProductSpecificationIntegrationTest {
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private AttributeRepository attributeRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ProductRepository productRepository;
+    @Autowired private CatalogMapper catalogMapper;
+    @Autowired private TransactionTemplate tx;
 
     private String unique;
     private Long categoryId;
@@ -218,6 +225,29 @@ class ProductSpecificationIntegrationTest {
                 new ProductCreateRequest.SpecificationRequest(
                         listAttributeId, otherListValueId + 999_999L, null))))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("The card shows the first spec, by display order, of an attribute marked showOnCard")
+    void cardSpec_followsShowOnCard() {
+        createProductWithSpecs(List.of(
+                new ProductCreateRequest.SpecificationRequest(listAttributeId, listValueId, null),
+                new ProductCreateRequest.SpecificationRequest(textAttributeId, null, "50 متر")));
+
+        assertThat(summary().cardSpec()).as("nothing marked: no spec on the card").isNull();
+
+        jdbc.update("UPDATE attribute SET show_on_card = 1 WHERE id = ?", textAttributeId);
+        SpecificationResponse text = summary().cardSpec();
+        assertThat(text).isNotNull();
+        assertThat(text.value()).isEqualTo("50 متر");
+
+        // Both marked: the list attribute has the lower display order, so it wins.
+        jdbc.update("UPDATE attribute SET show_on_card = 1 WHERE id = ?", listAttributeId);
+        assertThat(summary().cardSpec().value()).isEqualTo("أوتوماتيك");
+    }
+
+    private ProductSummaryResponse summary() {
+        return tx.execute(s -> catalogMapper.toSummary(productRepository.findById(productId).orElseThrow(), "ar"));
     }
 
     private ProductAdminResponse createProductWithSpecs(

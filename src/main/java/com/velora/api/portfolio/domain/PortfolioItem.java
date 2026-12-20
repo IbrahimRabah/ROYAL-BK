@@ -75,6 +75,14 @@ public class PortfolioItem extends BaseAuditEntity {
     @Column(name = "archived_at")
     private OffsetDateTime archivedAt;
 
+    /** Storage key of the PDF catalogue visitors can download; null when there is none. */
+    @Column(name = "catalog_url", length = 400)
+    private String catalogUrl;
+
+    /** The file name shown on the download button. */
+    @Column(name = "catalog_name", length = 200)
+    private String catalogName;
+
     @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("displayOrder ASC, id ASC")
     @BatchSize(size = 50)

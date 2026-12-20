@@ -12,6 +12,7 @@ import com.velora.api.shipping.domain.Governorate;
 import com.velora.api.shipping.domain.ShippingRate;
 import com.velora.api.catalog.domain.ShippingSizeClass;
 import com.velora.api.shipping.dto.DeliveryOptionResponse;
+import com.velora.api.shipping.dto.ShippingBreakdownLine;
 import com.velora.api.shipping.dto.GovernorateResponse;
 import com.velora.api.shipping.dto.ShippingQuoteResponse;
 import com.velora.api.shipping.dto.SizeRateResponse;
@@ -81,7 +82,7 @@ public class ShippingService {
 
             ZoneRates rates = new ZoneRates(found);
             List<SizeRateResponse> sizeRates = found.stream()
-                    .map(r -> new SizeRateResponse(r.getSizeClass(), MoneyUtils.round(r.getBaseCost())))
+                    .map(SizeRateResponse::of)
                     .toList();
 
             result.add(new GovernorateResponse(
@@ -135,6 +136,9 @@ public class ShippingService {
             }
             BigDecimal cost = unit == null ? null
                     : (cap != null && unit.compareTo(cap) > 0 ? MoneyUtils.round(cap) : unit);
+            // The days of this product's size; with no size, the zone's whole range.
+            ZoneRates.DeliveryDays days = rates.deliveryDaysFor(
+                    sizeClass == null ? List.of() : List.of(sizeClass));
 
             result.add(new DeliveryOptionResponse(
                     governorate.getId(),
@@ -145,11 +149,11 @@ public class ShippingService {
                     cost,
                     cost != null && cost.signum() == 0,
                     found.stream()
-                            .map(r -> new SizeRateResponse(r.getSizeClass(), MoneyUtils.round(r.getBaseCost())))
+                            .map(SizeRateResponse::of)
                             .toList(),
                     cap == null ? null : MoneyUtils.round(cap),
-                    (int) rates.deliveryDaysMin(),
-                    (int) rates.deliveryDaysMax()));
+                    days.min(),
+                    days.max()));
         }
         return result;
     }
@@ -183,6 +187,9 @@ public class ShippingService {
 
         var calculation = calculator.calculate(rates, shippingLinesOf(cart), codApplies);
         BigDecimal assembly = assemblyOf(cart);
+        // The cart arrives with its slowest piece.
+        ZoneRates.DeliveryDays days = rates.deliveryDaysFor(calculation.breakdown().stream()
+                .map(ShippingBreakdownLine::sizeClass).toList());
 
         return new ShippingQuoteResponse(
                 governorate.getId(),
@@ -197,8 +204,8 @@ public class ShippingService {
                 calculation.freeShippingApplied(),
                 null,
                 null,
-                rates.deliveryDaysMin(),
-                rates.deliveryDaysMax(),
+                days.min(),
+                days.max(),
                 subtotal,
                 weight,
                 MoneyUtils.round(subtotal.add(assembly).add(calculation.totalDeliveryCharge())));

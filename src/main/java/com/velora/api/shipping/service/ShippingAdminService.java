@@ -83,8 +83,7 @@ public class ShippingAdminService {
                     zone.getNameAr(),
                     zone.getNameEn(),
                     rates.stream()
-                            .map(r -> new SizeRateResponse(
-                                    r.getSizeClass(), MoneyUtils.round(r.getBaseCost())))
+                            .map(SizeRateResponse::of)
                             .toList(),
                     zone.getMaxShippingCost(),
                     any == null ? null : any.getCodFee(),
@@ -101,18 +100,13 @@ public class ShippingAdminService {
      * (zone, size) rather than adding a second, so a governorate can never match two
      * competing prices.
      *
-     * <p>The COD fee and delivery days belong to the whole zone, so they are written
-     * to every size row of it — {@link ZoneRates} reads them from any one.
+     * <p>The COD fee belongs to the whole zone, so it is written to every size row of it —
+     * {@link ZoneRates} reads it from any one. Delivery days belong to the size being saved:
+     * a small piece can arrive in 3 days while a large one takes a week.
      */
     @Transactional
     public Long saveRate(ShippingRateRequest request, Long actorId) {
         ShippingZone zone = loadZone(request.zoneId());
-
-        if (request.deliveryDaysMin() != null && request.deliveryDaysMax() != null
-                && request.deliveryDaysMin() > request.deliveryDaysMax()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED,
-                    "The minimum delivery time cannot be greater than the maximum");
-        }
 
         List<ShippingRate> zoneRows =
                 rateRepository.findByZoneIdAndActiveTrueOrderBySizeClassAsc(zone.getId());
@@ -132,9 +126,20 @@ public class ShippingAdminService {
                     return created;
                 });
 
+        // Checked against what the row will hold, so sending only one of the two is safe too.
+        int daysMin = request.deliveryDaysMin() != null ? request.deliveryDaysMin() : rate.getDeliveryDaysMin();
+        int daysMax = request.deliveryDaysMax() != null ? request.deliveryDaysMax() : rate.getDeliveryDaysMax();
+        if (daysMin > daysMax) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED,
+                    "The minimum delivery time cannot be greater than the maximum");
+        }
+
         BigDecimal previous = rate.getBaseCost();
+        String daysBefore = rate.getId() == null ? null : daysOf(rate);
         String termsBefore = zoneRows.isEmpty() ? null : termsOf(zoneRows.get(0));
         rate.setBaseCost(request.baseCost());
+        rate.setDeliveryDaysMin((short) daysMin);
+        rate.setDeliveryDaysMax((short) daysMax);
         rate.setActive(true);
         ShippingRate saved = rateRepository.save(rate);
 
@@ -145,12 +150,6 @@ public class ShippingAdminService {
         for (ShippingRate row : allRows) {
             if (request.codFee() != null) {
                 row.setCodFee(request.codFee());
-            }
-            if (request.deliveryDaysMin() != null) {
-                row.setDeliveryDaysMin(request.deliveryDaysMin().shortValue());
-            }
-            if (request.deliveryDaysMax() != null) {
-                row.setDeliveryDaysMax(request.deliveryDaysMax().shortValue());
             }
             rateRepository.save(row);
         }
@@ -167,6 +166,10 @@ public class ShippingAdminService {
                     saved.getId(), label,
                     previous == null ? null : MoneyUtils.round(previous),
                     MoneyUtils.round(saved.getBaseCost()), actorId);
+        }
+        if (daysBefore != null && !daysBefore.equals(daysOf(saved))) {
+            auditService.recordChange(AuditAction.SHIPPING_RATE_CHANGED, "SHIPPING_RATE",
+                    saved.getId(), label + " days", daysBefore, daysOf(saved), actorId);
         }
         String termsAfter = termsOf(allRows.get(0));
         if (termsBefore != null && !termsBefore.equals(termsAfter)) {
@@ -205,9 +208,11 @@ public class ShippingAdminService {
     }
 
     private static String termsOf(ShippingRate row) {
-        return "codFee=%s, deliveryDays=%d-%d".formatted(
-                MoneyUtils.round(row.getCodFee()), row.getDeliveryDaysMin(),
-                row.getDeliveryDaysMax());
+        return "codFee=%s".formatted(MoneyUtils.round(row.getCodFee()));
+    }
+
+    private static String daysOf(ShippingRate row) {
+        return "%d-%d".formatted(row.getDeliveryDaysMin(), row.getDeliveryDaysMax());
     }
 
     // ------------------------------------------------------------ governorates

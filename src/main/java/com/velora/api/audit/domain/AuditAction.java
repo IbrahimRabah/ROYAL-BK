@@ -12,6 +12,12 @@ public enum AuditAction {
     /** A price or cost changed. The most disputed field in any catalog. */
     PRICE_CHANGED,
 
+    /**
+     * Product data (not its price or stock, which have their own actions) changed from an update sheet.
+     * oldValue / newValue list the changed fields.
+     */
+    PRODUCT_BULK_UPDATED,
+
     /** Stock moved by hand rather than through an order. */
     STOCK_ADJUSTED,
 
@@ -101,6 +107,7 @@ public enum AuditAction {
 
     /** A home-page slide was created, edited, given an image, switched on or off, reordered or deleted. */
     HERO_SLIDE_CHANGED,
+    GALLERY_VIDEO_CHANGED,
 
     /** Seller legal details changed — these end up printed on invoices. */
     STORE_PROFILE_CHANGED;

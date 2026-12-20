@@ -125,6 +125,11 @@ public class ImportRowProcessor {
         public Long attributeId(String code) {
             return attributeIds.get(code);
         }
+
+        /** Why a specification cannot be stored under this attribute, or null when it can. */
+        String attributeProblem(String code) {
+            return attributeProblems.get(code);
+        }
     }
 
     public Lookup loadLookup() {
@@ -269,22 +274,7 @@ public class ImportRowProcessor {
     public Resolved resolve(ImportRowData data, Lookup lookup) {
         List<ImportMessage> msgs = new ArrayList<>();
 
-        Long categoryId = null;
-        String categoryKey = categoryKey(data.categoryName());
-        if (categoryKey != null) {
-            List<Category> hits = lookup.categoriesByName.getOrDefault(categoryKey, List.of());
-            if (hits.size() == 1) {
-                categoryId = hits.get(0).getId();
-            } else if (hits.isEmpty()) {
-                msgs.add(ImportMessage.error("category", "UNKNOWN_CATEGORY",
-                        "No product category is named «" + data.categoryName() + "»"));
-            } else {
-                msgs.add(ImportMessage.error("category", "AMBIGUOUS_CATEGORY",
-                        "More than one category is named «" + data.categoryName() + "»"));
-            }
-        } else {
-            msgs.add(ImportMessage.error("category", "REQUIRED", "This value is required"));
-        }
+        Long categoryId = matchCategory(data.categoryName(), lookup, msgs);
 
         for (String code : data.specs().keySet()) {
             String problem = lookup.attributeProblems.get(code);
@@ -329,6 +319,27 @@ public class ImportRowProcessor {
 
         return new Resolved(data.withResolved(categoryId, fulfillment, decision.size()),
                 ImportRowAction.CREATE, null, null, msgs);
+    }
+
+    /** The category a name stands for, or null with the reason added to {@code msgs}. */
+    Long matchCategory(String name, Lookup lookup, List<ImportMessage> msgs) {
+        String key = categoryKey(name);
+        if (key == null) {
+            msgs.add(ImportMessage.error("category", "REQUIRED", "This value is required"));
+            return null;
+        }
+        List<Category> hits = lookup.categoriesByName.getOrDefault(key, List.of());
+        if (hits.size() == 1) {
+            return hits.get(0).getId();
+        }
+        if (hits.isEmpty()) {
+            msgs.add(ImportMessage.error("category", "UNKNOWN_CATEGORY",
+                    "No product category is named «" + name + "»"));
+        } else {
+            msgs.add(ImportMessage.error("category", "AMBIGUOUS_CATEGORY",
+                    "More than one category is named «" + name + "»"));
+        }
+        return null;
     }
 
     // ================================================================== labels

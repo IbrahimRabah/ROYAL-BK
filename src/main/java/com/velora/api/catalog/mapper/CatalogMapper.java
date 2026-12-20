@@ -85,7 +85,22 @@ public class CatalogMapper {
                 product.effectiveAssemblyFee(),
                 product.getRatingAvg(),
                 product.getRatingCount(),
-                onSale == null ? null : onSale.endsAt());
+                onSale == null ? null : onSale.endsAt(),
+                cardSpec(product, locale));
+    }
+
+    /** The first specification, by display order, whose attribute is marked to show on the card. */
+    private SpecificationResponse cardSpec(Product product, String locale) {
+        return product.getSpecifications().stream()
+                .filter(pav -> pav.getAttribute().isShowOnCard())
+                .sorted(Comparator.comparing(pav -> pav.getAttribute().getDisplayOrder()))
+                .map(pav -> new SpecificationResponse(
+                        pav.getAttribute().getCode(),
+                        pav.getAttribute().nameFor(locale),
+                        pav.displayValue(locale)))
+                .filter(spec -> spec.value() != null && !spec.value().isBlank())
+                .findFirst()
+                .orElse(null);
     }
 
     public ProductDetailResponse toDetail(Product product,

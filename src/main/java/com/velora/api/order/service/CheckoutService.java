@@ -31,6 +31,7 @@ import com.velora.api.order.event.OrderPlacedEvent;
 import com.velora.api.order.repository.OrderRepository;
 import com.velora.api.order.repository.OrderStatusHistoryRepository;
 import com.velora.api.shipping.domain.Governorate;
+import com.velora.api.shipping.dto.ShippingBreakdownLine;
 import com.velora.api.catalog.domain.ShippingSizeClass;
 import com.velora.api.shipping.repository.GovernorateRepository;
 import com.velora.api.shipping.service.ShippingBreakdownJson;
@@ -198,8 +199,11 @@ public class CheckoutService {
         applyContactAndAddress(order, address, governorate, customer);
 
         order.setShippingZoneName(rates.zone().nameFor(locale));
-        order.setDeliveryDaysMin(rates.deliveryDaysMin());
-        order.setDeliveryDaysMax(rates.deliveryDaysMax());
+        // The order arrives with its slowest piece: the days of the largest size in it.
+        ZoneRates.DeliveryDays days = rates.deliveryDaysFor(shipping.breakdown().stream()
+                .map(ShippingBreakdownLine::sizeClass).toList());
+        order.setDeliveryDaysMin(days.min());
+        order.setDeliveryDaysMax(days.max());
         // The snapshot carries HOW the cost was built, not just the figure: prices and
         // caps change, and the order must still explain its own shipping afterwards.
         order.setShippingBreakdown(shippingBreakdownJson.toJson(shipping.breakdown()));

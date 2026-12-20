@@ -22,6 +22,14 @@ public interface StorageService {
     StoredFile store(MultipartFile file, String folder);
 
     /**
+     * Stores a PDF or a video that staff uploaded. Checked like a picture (by its bytes, its own size limit),
+     * but against {@code kind} instead of the image types.
+     *
+     * @throws com.velora.api.common.exception.BusinessException when the file is not that kind or too large
+     */
+    StoredFile storeMedia(MultipartFile file, String folder, MediaKind kind);
+
+    /**
      * Stores bytes the application generated rather than a customer uploaded.
      *
      * <p>Separate from {@link #store} because generated files skip the upload

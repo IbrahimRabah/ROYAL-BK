@@ -2,10 +2,12 @@ package com.velora.api.portfolio.service;
 
 import com.velora.api.common.exception.BusinessException;
 import com.velora.api.common.exception.ErrorCode;
+import com.velora.api.common.storage.MediaKind;
 import com.velora.api.common.storage.StorageService;
 import com.velora.api.common.storage.StoredFile;
 import com.velora.api.portfolio.domain.PortfolioImage;
 import com.velora.api.portfolio.domain.PortfolioItem;
+import com.velora.api.portfolio.dto.admin.PortfolioAdminResponse;
 import com.velora.api.portfolio.dto.admin.PortfolioAdminResponse.PortfolioImageAdminResponse;
 import com.velora.api.portfolio.dto.admin.PortfolioImageUpdateRequest;
 import com.velora.api.portfolio.mapper.PortfolioMapper;
@@ -102,6 +104,47 @@ public class PortfolioImageService {
         repository.saveAndFlush(item);
         storageService.delete(key);
         log.info("Deleted portfolio image {} from item id={}", key, itemId);
+    }
+
+    // ------------------------------------------------------------------ PDF catalogue
+
+    static final String CATALOG_FOLDER = "portfolio-catalogs";
+
+    /** Sets (or replaces) the work's PDF catalogue. The old file is deleted once the new one is saved. */
+    @Transactional
+    public PortfolioAdminResponse uploadCatalog(Long itemId, MultipartFile file) {
+        PortfolioItem item = loadLive(itemId);
+        StoredFile stored = storageService.storeMedia(file, CATALOG_FOLDER, MediaKind.PDF);
+        String old = item.getCatalogUrl();
+        item.setCatalogUrl(stored.key());
+        item.setCatalogName(catalogName(file.getOriginalFilename(), item));
+        repository.saveAndFlush(item);
+        storageService.delete(old);
+        log.info("Uploaded catalogue {} for portfolio item id={}", stored.key(), itemId);
+        return mapper.toAdmin(item);
+    }
+
+    @Transactional
+    public PortfolioAdminResponse deleteCatalog(Long itemId) {
+        PortfolioItem item = loadLive(itemId);
+        String old = item.getCatalogUrl();
+        item.setCatalogUrl(null);
+        item.setCatalogName(null);
+        repository.saveAndFlush(item);
+        storageService.delete(old);
+        return mapper.toAdmin(item);
+    }
+
+    /** The uploaded name without folders, ending in .pdf, at most 200 characters; the work's title when blank. */
+    static String catalogName(String original, PortfolioItem item) {
+        String name = original == null ? "" : original.replaceAll("^.*[\\\\/]", "").trim();
+        if (name.isEmpty()) {
+            name = item.getTitleAr();
+        }
+        if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) {
+            name = name + ".pdf";
+        }
+        return name.length() > 200 ? name.substring(name.length() - 200) : name;
     }
 
     @Transactional(readOnly = true)

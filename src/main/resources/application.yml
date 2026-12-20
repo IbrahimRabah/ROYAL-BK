@@ -4,8 +4,10 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 10MB
+      # Pictures are held to 5 MB by velora.storage.max-file-size-bytes. These are the ceiling for any
+      # upload: a portfolio PDF catalogue (40 MB) and a gallery video (200 MB, MediaKind).
+      max-file-size: 200MB
+      max-request-size: 205MB
 
   datasource:
     url: jdbc:sqlserver://localhost:1433;databaseName=royal;encrypt=true;trustServerCertificate=true

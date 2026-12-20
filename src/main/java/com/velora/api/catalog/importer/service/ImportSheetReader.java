@@ -9,10 +9,12 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -51,6 +53,13 @@ public class ImportSheetReader {
     /** Set on a row whose SKU has no row in the SEO sheet, which holds the category and the slug. */
     public static final String SEO_MISSING = "seo_missing";
 
+    /** {@link #readForUpdate} only: set on a row whose SKU has more than one filled row in the SEO sheet. */
+    static final String SEO_DUPLICATE = "seo_duplicate";
+
+    /** {@link #readForUpdate} only: the text of the main sheet's «اسم المنتج», which the import ignores. */
+    static final String PRODUCT_LABEL = "product_label";
+    static final int PRODUCT_LABEL_INDEX = 1;
+
     /**
      * Where a value comes from when its own column is empty, in order. The sheet repeats several values
      * (titles and descriptions sit in both sheets, the price in three columns), and which one is filled
@@ -68,7 +77,27 @@ public class ImportSheetReader {
 
     private final DataFormatter formatter = new DataFormatter();
 
+    /** How the rows of the two checked sheets are put together. */
+    private interface RowsReader {
+        List<RawRow> read(org.apache.poi.ss.usermodel.Sheet main, org.apache.poi.ss.usermodel.Sheet seo,
+                          int mainWidth);
+    }
+
     public List<RawRow> read(byte[] content) {
+        return read(content, this::readRows);
+    }
+
+    /**
+     * The same file, read to update products instead of creating them: a SKU may be in either sheet alone, and
+     * the cell texts are exactly what each column holds. The fallbacks are NOT applied, so the caller can tell
+     * which of the repeated columns was filled (see {@link #applyFallbacks}). A row that is only in the SEO
+     * sheet has {@code rowNo} 0.
+     */
+    public List<RawRow> readForUpdate(byte[] content) {
+        return read(content, this::readUpdateRows);
+    }
+
+    private List<RawRow> read(byte[] content, RowsReader rows) {
         if (content == null || content.length == 0) {
             throw new BusinessException(ErrorCode.FILE_REQUIRED);
         }
@@ -85,7 +114,7 @@ public class ImportSheetReader {
             org.apache.poi.ss.usermodel.Sheet main = findMainSheet(workbook, seo);
             int mainWidth = checkHeader(main, Sheet.MAIN);
             checkHeader(seo, Sheet.SEO);
-            return readRows(main, seo, mainWidth);
+            return rows.read(main, seo, mainWidth);
         } catch (IOException | RuntimeException e) {
             if (e instanceof BusinessException be) {
                 throw be;
@@ -232,7 +261,85 @@ public class ImportSheetReader {
         return rows;
     }
 
-    private void applyFallbacks(Map<String, String> values) {
+    private List<RawRow> readUpdateRows(org.apache.poi.ss.usermodel.Sheet main,
+                                        org.apache.poi.ss.usermodel.Sheet seo, int mainWidth) {
+        // The SEO rows with something in a column that is read; a bare SKU there says nothing.
+        List<Column> seoColumns = ImportTemplate.columns(Sheet.SEO);
+        Map<String, Row> seoBySku = new LinkedHashMap<>();
+        Set<String> seoDuplicates = new HashSet<>();
+        List<Row> seoWithoutSku = new ArrayList<>();
+        for (int r = 1; r <= seo.getLastRowNum(); r++) {
+            Row row = seo.getRow(r);
+            if (row == null || seoColumns.stream().allMatch(c -> text(row.getCell(c.index())).isEmpty())) {
+                continue;
+            }
+            String sku = text(row.getCell(ImportTemplate.SEO_SKU_INDEX)).toUpperCase(Locale.ROOT);
+            if (sku.isEmpty()) {
+                seoWithoutSku.add(row);
+            } else if (seoBySku.putIfAbsent(sku, row) != null) {
+                seoDuplicates.add(sku);
+            }
+        }
+
+        List<RawRow> rows = new ArrayList<>();
+        Set<String> inMain = new HashSet<>();
+        for (int r = 1; r <= main.getLastRowNum(); r++) {
+            Row row = main.getRow(r);
+            if (row == null || isBlank(row, mainWidth)) {
+                continue;
+            }
+            String sku = text(row.getCell(ImportTemplate.column("sku").index())).toUpperCase(Locale.ROOT);
+            inMain.add(sku);
+            rows.add(updateRow(row, r + 1, sku.isEmpty() ? null : seoBySku.get(sku), sku, mainWidth));
+        }
+        seoBySku.forEach((sku, row) -> {
+            if (!inMain.contains(sku)) {
+                rows.add(updateRow(null, 0, row, sku, mainWidth));
+            }
+        });
+        seoWithoutSku.forEach(row -> rows.add(updateRow(null, 0, row, "", mainWidth)));
+
+        rows.stream().filter(r -> seoDuplicates.contains(r.get("sku")))
+                .forEach(r -> r.values().put(SEO_DUPLICATE, "1"));
+        if (rows.stream().filter(ImportSheetReader::hasValues).count() > ImportTemplate.MAX_ROWS) {
+            throw new BusinessException(ErrorCode.IMPORT_TOO_MANY_ROWS,
+                    "One file updates at most " + ImportTemplate.MAX_ROWS + " products");
+        }
+        if (rows.isEmpty()) {
+            throw new BusinessException(ErrorCode.IMPORT_EMPTY);
+        }
+        return rows;
+    }
+
+    private RawRow updateRow(Row mainRow, int rowNo, Row seoRow, String sku, int mainWidth) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (Column c : ImportTemplate.columns(Sheet.MAIN)) {
+            values.put(c.key(), mainRow != null && c.index() < mainWidth ? text(mainRow.getCell(c.index())) : "");
+        }
+        for (Column c : ImportTemplate.columns(Sheet.SEO)) {
+            values.put(c.key(), seoRow == null ? "" : text(seoRow.getCell(c.index())));
+        }
+        values.put("sku", sku);
+        values.put(PRODUCT_LABEL, mainRow == null ? "" : text(mainRow.getCell(PRODUCT_LABEL_INDEX)));
+        return new RawRow(rowNo, seoRow == null ? null : seoRow.getRowNum() + 1, values);
+    }
+
+    /** Whether a row read by {@link #readForUpdate} carries anything besides its SKU. */
+    static boolean hasValues(RawRow row) {
+        return ImportTemplate.COLUMNS.stream()
+                .anyMatch(c -> !"sku".equals(c.key()) && !row.values().getOrDefault(c.key(), "").isEmpty());
+    }
+
+    /** The columns a value may be written in, its own first. */
+    static List<String> sourcesOf(String key) {
+        List<String> all = new ArrayList<>(List.of(key));
+        all.addAll(FALLBACKS.getOrDefault(key, List.of()));
+        return all;
+    }
+
+    /** Fills the empty values that have another column, and says which column each of those came from. */
+    static Map<String, String> applyFallbacks(Map<String, String> values) {
+        Map<String, String> used = new HashMap<>();
         FALLBACKS.forEach((key, sources) -> {
             if (!values.getOrDefault(key, "").isEmpty()) {
                 return;
@@ -241,10 +348,12 @@ public class ImportSheetReader {
                 String v = values.getOrDefault(source, "");
                 if (!v.isEmpty()) {
                     values.put(key, v);
+                    used.put(key, source);
                     return;
                 }
             }
         });
+        return used;
     }
 
     private boolean isBlank(Row row, int width) {

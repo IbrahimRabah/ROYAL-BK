@@ -58,6 +58,10 @@ public class Attribute {
     @Column(name = "display_order", nullable = false)
     private short displayOrder;
 
+    /** Its value is shown on the product cards, under the name (the first such attribute by display order). */
+    @Column(name = "show_on_card", nullable = false)
+    private boolean showOnCard;
+
     @OneToMany(mappedBy = "attribute", cascade = CascadeType.ALL, orphanRemoval = true)
     @MapKey(name = "key.locale")
     private Map<String, AttributeTranslation> translations = new LinkedHashMap<>();

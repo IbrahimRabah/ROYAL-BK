@@ -76,6 +76,41 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public StoredFile storeMedia(MultipartFile file, String folder, MediaKind kind) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "The file is empty");
+        }
+        if (file.getSize() > kind.maxBytes()) {
+            throw new BusinessException(ErrorCode.FILE_TOO_LARGE,
+                    "Maximum file size is %d MB".formatted(kind.maxBytes() / (1024 * 1024)));
+        }
+        byte[] head;
+        try (InputStream in = file.getInputStream()) {
+            head = in.readNBytes(MediaKind.HEAD_BYTES);
+        } catch (IOException ex) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "The file could not be read");
+        }
+        String detected = kind.detect(head).orElseThrow(() ->
+                new BusinessException(ErrorCode.UNSUPPORTED_FILE_TYPE, "Only a " + kind.label() + " file is accepted"));
+
+        LocalDate today = LocalDate.now();
+        String key = "%s/%d/%02d/%s%s".formatted(
+                sanitizeFolder(folder), today.getYear(), today.getMonthValue(),
+                UUID.randomUUID().toString().replace("-", ""), MediaKind.extensionFor(detected));
+        Path target = resolveSafely(key);
+        try {
+            Files.createDirectories(target.getParent());
+            try (InputStream in = file.getInputStream()) {
+                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException ex) {
+            log.error("Failed to store file {}", key, ex);
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Could not save the file");
+        }
+        return new StoredFile(key, urlFor(key), file.getSize(), detected);
+    }
+
+    @Override
     public String storeBytes(byte[] content, String folder, String filename,
                              String contentType) {
         LocalDate today = LocalDate.now();

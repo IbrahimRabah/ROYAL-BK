@@ -3,6 +3,7 @@ package com.velora.api.shipping.dto;
 import com.velora.api.catalog.domain.ShippingSizeClass;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -26,10 +27,10 @@ public record ShippingRateRequest(
                 + "written to every size row. Null leaves it unchanged.")
         BigDecimal codFee,
 
-        @Schema(description = "Whole zone. Null leaves it unchanged.")
-        @Min(0) Integer deliveryDaysMin,
+        @Schema(description = "For this size only. Null leaves it unchanged.")
+        @Min(0) @Max(365) Integer deliveryDaysMin,
 
-        @Schema(description = "Whole zone. Null leaves it unchanged.")
-        @Min(0) Integer deliveryDaysMax
+        @Schema(description = "For this size only. Null leaves it unchanged.")
+        @Min(0) @Max(365) Integer deliveryDaysMax
 ) {
 }

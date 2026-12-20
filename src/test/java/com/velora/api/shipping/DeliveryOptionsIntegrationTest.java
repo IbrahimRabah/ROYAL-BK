@@ -5,8 +5,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.velora.api.catalog.domain.ShippingSizeClass;
+import com.velora.api.shipping.domain.ShippingRate;
 import com.velora.api.shipping.dto.DeliveryOptionResponse;
+import com.velora.api.shipping.dto.ShippingRateRequest;
+import com.velora.api.shipping.service.ShippingAdminService;
 import com.velora.api.shipping.service.ShippingService;
+import com.velora.api.shipping.service.ZoneRates;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +31,7 @@ class DeliveryOptionsIntegrationTest {
 
     @Autowired private WebApplicationContext context;
     @Autowired private ShippingService shippingService;
+    @Autowired private ShippingAdminService shippingAdminService;
 
     private MockMvc mvc;
 
@@ -84,6 +89,51 @@ class DeliveryOptionsIntegrationTest {
         List<DeliveryOptionResponse> all = shippingService.listDeliveryOptions(null, "en");
         assertThat(all).extracting(DeliveryOptionResponse::code)
                 .doesNotContain("SSI", "ASW", "LUX").contains("CAI", "ALX");
+    }
+
+    @Test
+    @DisplayName("Delivery days belong to the size: the product page shows its size's, a cart its slowest piece's")
+    void deliveryDaysPerSize() {
+        Long dakahlia = byCode(shippingService.listDeliveryOptions(null, "en"), "DAK").id();
+        ZoneRates before = shippingService.requireRatesFor(dakahlia);
+        ShippingRate small = before.rateFor(ShippingSizeClass.SMALL);
+        ShippingRate large = before.rateFor(ShippingSizeClass.LARGE);
+        Long zoneId = before.zone().getId();
+        try {
+            shippingAdminService.saveRate(new ShippingRateRequest(zoneId, ShippingSizeClass.SMALL,
+                    small.getBaseCost(), null, 1, 3), null);
+            shippingAdminService.saveRate(new ShippingRateRequest(zoneId, ShippingSizeClass.LARGE,
+                    large.getBaseCost(), null, 7, 10), null);
+
+            DeliveryOptionResponse forSmall = byCode(
+                    shippingService.listDeliveryOptions(ShippingSizeClass.SMALL, "en"), "DAK");
+            assertThat(forSmall.deliveryDaysMin()).isEqualTo(1);
+            assertThat(forSmall.deliveryDaysMax()).isEqualTo(3);
+            DeliveryOptionResponse forLarge = byCode(
+                    shippingService.listDeliveryOptions(ShippingSizeClass.LARGE, "en"), "DAK");
+            assertThat(forLarge.deliveryDaysMin()).isEqualTo(7);
+            assertThat(forLarge.deliveryDaysMax()).isEqualTo(10);
+            assertThat(forLarge.shippingRates()).anySatisfy(r -> {
+                assertThat(r.sizeClass()).isEqualTo(ShippingSizeClass.SMALL);
+                assertThat(r.deliveryDaysMax()).isEqualTo(3);
+            });
+
+            DeliveryOptionResponse anySize = byCode(shippingService.listDeliveryOptions(null, "en"), "DAK");
+            assertThat(anySize.deliveryDaysMin()).as("the zone's whole range").isEqualTo(1);
+            assertThat(anySize.deliveryDaysMax()).isEqualTo(10);
+
+            ZoneRates rates = shippingService.requireRatesFor(dakahlia);
+            ZoneRates.DeliveryDays cart = rates.deliveryDaysFor(
+                    List.of(ShippingSizeClass.SMALL, ShippingSizeClass.LARGE, ShippingSizeClass.SMALL));
+            assertThat(cart.min()).as("a cart arrives with its slowest piece").isEqualTo((short) 7);
+            assertThat(cart.max()).isEqualTo((short) 10);
+            assertThat(rates.deliveryDaysFor(List.of(ShippingSizeClass.SMALL)).max()).isEqualTo((short) 3);
+        } finally {
+            shippingAdminService.saveRate(new ShippingRateRequest(zoneId, ShippingSizeClass.SMALL,
+                    small.getBaseCost(), null, (int) small.getDeliveryDaysMin(), (int) small.getDeliveryDaysMax()), null);
+            shippingAdminService.saveRate(new ShippingRateRequest(zoneId, ShippingSizeClass.LARGE,
+                    large.getBaseCost(), null, (int) large.getDeliveryDaysMin(), (int) large.getDeliveryDaysMax()), null);
+        }
     }
 
     private static DeliveryOptionResponse byCode(List<DeliveryOptionResponse> list, String code) {

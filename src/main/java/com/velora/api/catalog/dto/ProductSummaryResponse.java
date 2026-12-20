@@ -41,6 +41,8 @@ public record ProductSummaryResponse(
         @io.swagger.v3.oas.annotations.media.Schema(description = "How many approved reviews")
         Integer ratingCount,
         @io.swagger.v3.oas.annotations.media.Schema(description = "When the running promotion that lowers this price ends; absent when none applies")
-        java.time.OffsetDateTime saleEndsAt
+        java.time.OffsetDateTime saleEndsAt,
+        @io.swagger.v3.oas.annotations.media.Schema(description = "The one specification chosen to show on the card (attribute marked showOnCard); absent when none applies")
+        SpecificationResponse cardSpec
 ) {
 }

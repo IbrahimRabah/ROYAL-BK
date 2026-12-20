@@ -207,6 +207,7 @@ public class TaxonomyAdminService {
                 attribute.getDataType().name(),
                 attribute.isVariantDefining(),
                 attribute.isFilterable(),
+                attribute.isShowOnCard(),
                 attribute.getDisplayOrder(),
                 ar == null ? null : ar.getName(),
                 en == null ? null : en.getName(),
@@ -455,6 +456,9 @@ public class TaxonomyAdminService {
                 ? AttributeDataType.LIST : AttributeDataType.valueOf(request.dataType()));
         attribute.setVariantDefining(request.variantDefining());
         attribute.setFilterable(request.filterable());
+        if (request.showOnCard() != null) {
+            attribute.setShowOnCard(request.showOnCard());
+        }
         if (request.displayOrder() != null) {
             attribute.setDisplayOrder(request.displayOrder().shortValue());
         }

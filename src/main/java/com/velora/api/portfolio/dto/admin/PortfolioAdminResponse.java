@@ -21,6 +21,9 @@ public record PortfolioAdminResponse(
         @Schema(description = "Null while the item is live or a draft; set when archived")
         OffsetDateTime archivedAt,
         List<PortfolioImageAdminResponse> images,
+        @Schema(description = "The PDF catalogue; absent when there is none")
+        String catalogUrl,
+        String catalogName,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {

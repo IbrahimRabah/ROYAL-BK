@@ -186,7 +186,7 @@ class ShippingAuditIntegrationTest {
     }
 
     @Test
-    @DisplayName("Changing the COD fee or delivery days is logged against the zone")
+    @DisplayName("The COD fee is logged against the zone; delivery days against their size")
     void zoneTermsChangeIsLogged() {
         Long delta = zoneIdOf("DELTA");
         BigDecimal price = unitCost("DELTA", ShippingSizeClass.SMALL);
@@ -199,13 +199,17 @@ class ShippingAuditIntegrationTest {
         }
 
         List<AuditLog> entries = entriesBy(AuditAction.SHIPPING_RATE_CHANGED);
-        assertThat(entries).as("the price itself did not move, only the zone terms").hasSize(2);
+        assertThat(entries).as("the price itself did not move: days and fee, there and back").hasSize(4);
 
-        AuditLog change = entries.get(1);
-        assertThat(change.getEntityType()).isEqualTo("SHIPPING_ZONE");
-        assertThat(change.getEntityLabel()).isEqualTo("DELTA terms");
-        assertThat(change.getOldValue()).isEqualTo("codFee=0.0000, deliveryDays=2-4");
-        assertThat(change.getNewValue()).isEqualTo("codFee=5.0000, deliveryDays=3-6");
+        AuditLog terms = entries.stream().filter(e -> "SHIPPING_ZONE".equals(e.getEntityType())
+                && "codFee=0.0000".equals(e.getOldValue())).findFirst().orElseThrow();
+        assertThat(terms.getEntityLabel()).isEqualTo("DELTA terms");
+        assertThat(terms.getNewValue()).isEqualTo("codFee=5.0000");
+
+        AuditLog days = entries.stream().filter(e -> "SHIPPING_RATE".equals(e.getEntityType())
+                && "2-4".equals(e.getOldValue())).findFirst().orElseThrow();
+        assertThat(days.getEntityLabel()).isEqualTo("DELTA / SMALL days");
+        assertThat(days.getNewValue()).isEqualTo("3-6");
     }
 
     @Test

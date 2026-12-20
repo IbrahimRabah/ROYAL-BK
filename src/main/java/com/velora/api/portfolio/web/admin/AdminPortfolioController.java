@@ -132,6 +132,20 @@ public class AdminPortfolioController {
         return imageService.update(id, imageId, request);
     }
 
+    @Operation(summary = "Upload the PDF catalogue",
+            description = "A PDF up to 40 MB, checked by its real bytes. Replaces the current one. "
+                    + "Visitors download it from the work's page.")
+    @PostMapping(value = "/{id}/catalog", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PortfolioAdminResponse uploadCatalog(@PathVariable Long id, @RequestPart("file") MultipartFile file) {
+        return imageService.uploadCatalog(id, file);
+    }
+
+    @Operation(summary = "Remove the PDF catalogue", description = "Removes the file too.")
+    @DeleteMapping("/{id}/catalog")
+    public PortfolioAdminResponse deleteCatalog(@PathVariable Long id) {
+        return imageService.deleteCatalog(id);
+    }
+
     @Operation(summary = "Delete one image", description = "Removes the file too.")
     @DeleteMapping("/{id}/images/{imageId}")
     public ResponseEntity<Void> deleteImage(@PathVariable Long id, @PathVariable Long imageId) {

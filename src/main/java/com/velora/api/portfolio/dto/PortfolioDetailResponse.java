@@ -13,7 +13,10 @@ public record PortfolioDetailResponse(
         String categorySlug,
         String categoryName,
         LocalDate completedAt,
-        List<PortfolioImageResponse> images
+        List<PortfolioImageResponse> images,
+        @Schema(description = "The PDF catalogue to download; absent when there is none")
+        String catalogUrl,
+        String catalogName
 ) {
 
     @Schema(description = "One picture, in display order")

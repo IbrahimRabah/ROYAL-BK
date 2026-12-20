@@ -17,6 +17,7 @@ public record AttributeAdminResponse(
         String dataType,
         boolean variantDefining,
         boolean filterable,
+        boolean showOnCard,
         int displayOrder,
         String nameAr,
         String nameEn,

@@ -40,6 +40,7 @@ public enum ErrorCode {
     // ---- catalog: bulk import ----
     IMPORT_TEMPLATE_MISMATCH("This file is not the product import template. Download the template "
             + "again and fill that file in", HttpStatus.BAD_REQUEST),
+    BULK_UPDATE_NOTHING_TO_APPLY("The file has nothing to update", HttpStatus.BAD_REQUEST),
     IMPORT_EMPTY("The file has no product rows", HttpStatus.BAD_REQUEST),
     IMPORT_TOO_MANY_ROWS("The file has more rows than one import accepts", HttpStatus.BAD_REQUEST),
     IMPORT_BATCH_NOT_FOUND("Import not found", HttpStatus.NOT_FOUND),
@@ -73,6 +74,7 @@ public enum ErrorCode {
     PROMOTION_ALREADY_ENDED("This discount has already ended. Change its dates first", HttpStatus.CONFLICT),
     ANNOUNCEMENT_NOT_FOUND("Announcement not found", HttpStatus.NOT_FOUND),
     HERO_SLIDE_NOT_FOUND("Slide not found", HttpStatus.NOT_FOUND),
+    GALLERY_VIDEO_NOT_FOUND("Video not found", HttpStatus.NOT_FOUND),
 
     // ---- identity ----
     INVALID_CREDENTIALS("Invalid phone/email or password", HttpStatus.UNAUTHORIZED),

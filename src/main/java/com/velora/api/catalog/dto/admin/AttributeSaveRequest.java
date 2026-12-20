@@ -27,6 +27,9 @@ public record AttributeSaveRequest(
 
         boolean filterable,
 
+        @Schema(description = "Show this attribute's value on the product cards. Absent keeps the current setting.")
+        Boolean showOnCard,
+
         Integer displayOrder,
 
         @NotEmpty(message = "At least one translation is required")

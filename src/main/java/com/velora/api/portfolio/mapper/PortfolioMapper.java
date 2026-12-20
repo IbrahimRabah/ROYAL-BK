@@ -44,7 +44,9 @@ public class PortfolioMapper {
                         .map(i -> new PortfolioDetailResponse.PortfolioImageResponse(
                                 storageService.urlFor(i.getUrl()), i.altFor(locale),
                                 i.isMain(), i.getDisplayOrder()))
-                        .toList());
+                        .toList(),
+                storageService.urlFor(item.getCatalogUrl()),
+                item.getCatalogName());
     }
 
     public PortfolioAdminResponse toAdmin(PortfolioItem item) {
@@ -62,6 +64,8 @@ public class PortfolioMapper {
                 item.isPublished(),
                 item.getArchivedAt(),
                 item.getImages().stream().map(this::toAdminImage).toList(),
+                storageService.urlFor(item.getCatalogUrl()),
+                item.getCatalogName(),
                 item.getCreatedAt(),
                 item.getUpdatedAt());
     }
