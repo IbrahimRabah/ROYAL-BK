@@ -34,6 +34,10 @@ public class SitemapService {
         STATIC_PAGES.put("PORTFOLIO", "/portfolio");
         STATIC_PAGES.put("CUSTOM_REQUEST", "/custom-request");
         STATIC_PAGES.put("FAQ", "/faq");
+        STATIC_PAGES.put("POLICY_RETURNS", "/policies/returns");
+        STATIC_PAGES.put("POLICY_SHIPPING", "/policies/shipping");
+        STATIC_PAGES.put("POLICY_TERMS", "/policies/terms");
+        STATIC_PAGES.put("POLICY_PRIVACY", "/policies/privacy");
     }
 
     /** The sitemap protocol allows 50 000 URLs in one file. */
