@@ -2,6 +2,7 @@ package com.velora.api.catalog.service.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -128,6 +129,30 @@ class ProductBulkStatusIntegrationTest {
                 .andExpect(jsonPath("$.skipped[0].reason").value("NOT_ACTIVE"));
         assertThat(statusOf(live)).isEqualTo("DRAFT");
         assertThat(statusOf(archived)).isEqualTo("ARCHIVED");
+    }
+
+    @Test
+    @DisplayName("Restoring an archived product makes it a draft that can be published; a live product is left live")
+    void restore() throws Exception {
+        long id = draft("مسترجع", FulfillmentType.MADE_TO_ORDER, null);
+        productService.publish(id);
+
+        mvc.perform(patch("/api/v1/admin/products/" + id + "/restore").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        productService.archive(id);
+        mvc.perform(patch("/api/v1/admin/products/" + id + "/restore"))
+                .andExpect(status().isUnauthorized());
+        assertThat(statusOf(id)).isEqualTo("ARCHIVED");
+
+        mvc.perform(patch("/api/v1/admin/products/" + id + "/restore").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+        assertThat(jdbc.queryForObject("SELECT archived_at FROM product WHERE id = ?", Object.class, id)).isNull();
+
+        productService.publish(id);
+        assertThat(statusOf(id)).isEqualTo("ACTIVE");
     }
 
     @Test

@@ -116,6 +116,14 @@ public class AdminProductController {
         return productService.archive(id);
     }
 
+    @Operation(summary = "Restore",
+            description = "Brings an archived product back as a draft. It is not published. "
+                    + "A product that is not archived is returned unchanged.")
+    @PatchMapping("/{id}/restore")
+    public ProductAdminResponse restore(@PathVariable Long id) {
+        return productService.restore(id);
+    }
+
     @Operation(summary = "Duplicate", description = "Copies content but not SKUs or stock")
     @PostMapping("/{id}/duplicate")
     public ResponseEntity<ProductAdminResponse> duplicate(@PathVariable Long id) {
