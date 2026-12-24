@@ -70,6 +70,7 @@ public class SecurityConfig {
             "/api/v1/faqs/**",
             "/api/v1/announcements/**",
             "/api/v1/hero-slides/**",
+            "/api/v1/department-banners",
             "/api/v1/gallery/**",
             "/api/v1/promotions/**",
             "/api/v1/seo/**",

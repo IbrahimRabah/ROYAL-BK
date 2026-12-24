@@ -2,6 +2,8 @@ package com.velora.api.gallery.service;
 
 import com.velora.api.audit.domain.AuditAction;
 import com.velora.api.audit.service.AuditService;
+import com.velora.api.catalog.domain.Category;
+import com.velora.api.catalog.repository.CategoryRepository;
 import com.velora.api.common.exception.BusinessException;
 import com.velora.api.common.exception.ErrorCode;
 import com.velora.api.common.storage.MediaKind;
@@ -10,36 +12,45 @@ import com.velora.api.common.storage.StorageTransactionSupport;
 import com.velora.api.common.storage.StoredFile;
 import com.velora.api.gallery.domain.GalleryVideo;
 import com.velora.api.gallery.dto.AdminGalleryVideoResponse;
+import com.velora.api.gallery.dto.GalleryCategoryResponse;
 import com.velora.api.gallery.dto.GalleryVideoSaveRequest;
 import com.velora.api.gallery.dto.PublicGalleryVideoResponse;
 import com.velora.api.gallery.repository.GalleryVideoRepository;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * The videos of the «معرضنا» page. Made like the home page slides: create the entry with its words, then
- * upload the video (MP4, MOV or WebM up to 200 MB) and, if wanted, a cover picture. A video shows when it is
- * switched on and has its file, in position order. Files replaced or deleted go after the change commits.
+ * The videos and photos of the «معرضنا» page. Made like the home page slides: create the entry (words and category
+ * are optional), then upload either a video (MP4, MOV or WebM up to 200 MB, with a cover picture if wanted) or a
+ * photo. Uploading one kind replaces the other. An entry shows when it is switched on and has its file, in position
+ * order. Files replaced or deleted go after the change commits.
  */
 @Service
 public class GalleryVideoService {
 
-    public enum FileKind { VIDEO, POSTER }
+    public enum FileKind { VIDEO, POSTER, IMAGE }
 
     private static final String ENTITY = "GALLERY_VIDEO";
     static final String VIDEO_FOLDER = "gallery-videos";
     static final String POSTER_FOLDER = "gallery-posters";
+    static final String IMAGE_FOLDER = "gallery-photos";
 
     private final GalleryVideoRepository repository;
+    private final CategoryRepository categoryRepository;
     private final StorageService storageService;
     private final StorageTransactionSupport storageSupport;
     private final AuditService auditService;
 
-    public GalleryVideoService(GalleryVideoRepository repository, StorageService storageService,
-                               StorageTransactionSupport storageSupport, AuditService auditService) {
+    public GalleryVideoService(GalleryVideoRepository repository, CategoryRepository categoryRepository,
+                               StorageService storageService, StorageTransactionSupport storageSupport,
+                               AuditService auditService) {
         this.repository = repository;
+        this.categoryRepository = categoryRepository;
         this.storageService = storageService;
         this.storageSupport = storageSupport;
         this.auditService = auditService;
@@ -50,13 +61,17 @@ public class GalleryVideoService {
     @Transactional(readOnly = true)
     public List<PublicGalleryVideoResponse> showing(String locale) {
         boolean en = "en".equalsIgnoreCase(locale);
-        return repository.findByActiveTrueAndVideoKeyNotNullOrderByPositionAscIdAsc().stream()
+        Map<Long, Category> categories = categories();
+        return repository.findByActiveTrueOrderByPositionAscIdAsc().stream()
+                .filter(GalleryVideo::isShowing)
                 .map(v -> new PublicGalleryVideoResponse(
                         v.getId(),
                         en && notBlank(v.getTitleEn()) ? v.getTitleEn() : v.getTitleAr(),
                         en && notBlank(v.getDescriptionEn()) ? v.getDescriptionEn() : v.getDescriptionAr(),
-                        storageService.urlFor(v.getVideoKey()),
-                        urlOf(v.getPosterKey())))
+                        urlOf(v.getVideoKey()),
+                        urlOf(v.getImageKey()),
+                        urlOf(v.getPosterKey()),
+                        openCategory(v, categories, locale)))
                 .toList();
     }
 
@@ -64,7 +79,8 @@ public class GalleryVideoService {
 
     @Transactional(readOnly = true)
     public List<AdminGalleryVideoResponse> list() {
-        return repository.findAllByOrderByPositionAscIdAsc().stream().map(this::toAdmin).toList();
+        Map<Long, Category> categories = categories();
+        return repository.findAllByOrderByPositionAscIdAsc().stream().map(v -> toAdmin(v, categories)).toList();
     }
 
     @Transactional
@@ -104,6 +120,7 @@ public class GalleryVideoService {
         audit(v, "DELETED", v.getTitleAr(), null, actorId);
         storageSupport.deleteAfterCommit(v.getVideoKey());
         storageSupport.deleteAfterCommit(v.getPosterKey());
+        storageSupport.deleteAfterCommit(v.getImageKey());
         repository.delete(v);
     }
 
@@ -121,19 +138,42 @@ public class GalleryVideoService {
         return ids.size();
     }
 
-    /** VIDEO: MP4, MOV or WebM up to 200 MB. POSTER: a JPEG, PNG, WebP or AVIF picture up to 5 MB. */
+    /**
+     * VIDEO: MP4, MOV or WebM up to 200 MB. POSTER and IMAGE: a JPEG, PNG, WebP or AVIF picture up to 5 MB. An entry
+     * is one or the other: a video takes the photo's place, a photo takes the place of the video and its cover.
+     */
     @Transactional
     public AdminGalleryVideoResponse setFile(Long id, FileKind kind, MultipartFile file, Long actorId) {
         GalleryVideo v = load(id);
-        StoredFile stored = kind == FileKind.VIDEO
-                ? storageService.storeMedia(file, VIDEO_FOLDER, MediaKind.VIDEO)
-                : storageService.store(file, POSTER_FOLDER);
+        if (kind == FileKind.POSTER && v.getImageKey() != null) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "A photo has no cover picture");
+        }
+        StoredFile stored = switch (kind) {
+            case VIDEO -> storageService.storeMedia(file, VIDEO_FOLDER, MediaKind.VIDEO);
+            case POSTER -> storageService.store(file, POSTER_FOLDER);
+            case IMAGE -> storageService.store(file, IMAGE_FOLDER);
+        };
         storageSupport.deleteUnlessCommitted(stored.key());
-        String old = kind == FileKind.VIDEO ? v.getVideoKey() : v.getPosterKey();
-        if (kind == FileKind.VIDEO) {
-            v.setVideoKey(stored.key());
-        } else {
-            v.setPosterKey(stored.key());
+        String old = null;
+        switch (kind) {
+            case VIDEO -> {
+                old = v.getVideoKey();
+                storageSupport.deleteAfterCommit(v.getImageKey());
+                v.setImageKey(null);
+                v.setVideoKey(stored.key());
+            }
+            case POSTER -> {
+                old = v.getPosterKey();
+                v.setPosterKey(stored.key());
+            }
+            case IMAGE -> {
+                old = v.getImageKey();
+                storageSupport.deleteAfterCommit(v.getVideoKey());
+                storageSupport.deleteAfterCommit(v.getPosterKey());
+                v.setVideoKey(null);
+                v.setPosterKey(null);
+                v.setImageKey(stored.key());
+            }
         }
         repository.save(v);
         storageSupport.deleteAfterCommit(old);
@@ -156,10 +196,11 @@ public class GalleryVideoService {
     // ------------------------------------------------------------------- internals
 
     private void apply(GalleryVideo v, GalleryVideoSaveRequest r) {
-        if (!notBlank(r.titleAr())) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "The Arabic title is required");
+        if (r.categoryId() != null && !categoryRepository.existsById(r.categoryId())) {
+            throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
         }
-        v.setTitleAr(r.titleAr().strip());
+        v.setCategoryId(r.categoryId());
+        v.setTitleAr(blankToNull(r.titleAr()));
         v.setTitleEn(blankToNull(r.titleEn()));
         v.setDescriptionAr(blankToNull(r.descriptionAr()));
         v.setDescriptionEn(blankToNull(r.descriptionEn()));
@@ -167,9 +208,30 @@ public class GalleryVideoService {
     }
 
     private AdminGalleryVideoResponse toAdmin(GalleryVideo v) {
+        return toAdmin(v, v.getCategoryId() == null ? Map.of() : categories());
+    }
+
+    private AdminGalleryVideoResponse toAdmin(GalleryVideo v, Map<Long, Category> categories) {
+        Category category = v.getCategoryId() == null ? null : categories.get(v.getCategoryId());
         return new AdminGalleryVideoResponse(v.getId(), v.getTitleAr(), v.getTitleEn(), v.getDescriptionAr(),
-                v.getDescriptionEn(), urlOf(v.getVideoKey()), urlOf(v.getPosterKey()), v.isActive(), v.getPosition(),
+                v.getDescriptionEn(), urlOf(v.getVideoKey()), urlOf(v.getPosterKey()), urlOf(v.getImageKey()),
+                v.getCategoryId(), category == null ? null : category.nameFor("ar"), v.isActive(), v.getPosition(),
                 v.isShowing(), v.getUpdatedAt());
+    }
+
+    /** Every category with its names, by id: one query, whatever the number of entries. */
+    private Map<Long, Category> categories() {
+        return categoryRepository.findAllByOrderByDisplayOrderAscIdAsc().stream()
+                .collect(Collectors.toMap(Category::getId, Function.identity()));
+    }
+
+    /** The entry's category while visitors can open it: it and its parent are switched on. */
+    private static GalleryCategoryResponse openCategory(GalleryVideo v, Map<Long, Category> categories, String locale) {
+        Category c = v.getCategoryId() == null ? null : categories.get(v.getCategoryId());
+        if (c == null || !c.isActive() || (c.getParent() != null && !c.getParent().isActive())) {
+            return null;
+        }
+        return new GalleryCategoryResponse(c.getId(), c.getSlug(), c.nameFor(locale), c.getScope());
     }
 
     private String urlOf(String key) {
@@ -181,7 +243,8 @@ public class GalleryVideoService {
     }
 
     private void audit(GalleryVideo v, String what, String from, String to, Long actorId) {
-        auditService.record(AuditAction.GALLERY_VIDEO_CHANGED, ENTITY, v.getId(), v.getTitleAr(), from, to, what,
+        auditService.record(AuditAction.GALLERY_VIDEO_CHANGED, ENTITY, v.getId(),
+                v.getTitleAr() == null ? "#" + v.getId() : v.getTitleAr(), from, to, what,
                 actorId);
     }
 

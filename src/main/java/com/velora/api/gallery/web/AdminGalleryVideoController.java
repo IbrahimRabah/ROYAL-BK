@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-@Tag(name = "Admin — Showroom videos", description = "The «معرضنا» page. Requires ROLE_ADMIN.")
+@Tag(name = "Admin — Showroom photos and videos", description = "The «معرضنا» page. Requires ROLE_ADMIN.")
 @SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/admin/gallery/videos")
@@ -39,20 +39,21 @@ public class AdminGalleryVideoController {
         this.service = service;
     }
 
-    @Operation(summary = "Every video, in page order", description = "`showing` says whether visitors see it.")
+    @Operation(summary = "Every photo and video, in page order", description = "`showing` says whether visitors see it.")
     @GetMapping
     public List<AdminGalleryVideoResponse> list() {
         return service.list();
     }
 
-    @Operation(summary = "Create a video entry", description = "Upload its video afterwards: an entry without one is not shown.")
+    @Operation(summary = "Create an entry", description = "Title and category are optional. Upload its video or photo "
+            + "afterwards: an entry without one is not shown.")
     @PostMapping
     public ResponseEntity<AdminGalleryVideoResponse> create(@Valid @RequestBody GalleryVideoSaveRequest request,
                                                             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, principal.id()));
     }
 
-    @Operation(summary = "Replace a video's title, text and switch")
+    @Operation(summary = "Replace an entry's title, text, category and switch")
     @PutMapping("/{id}")
     public AdminGalleryVideoResponse update(@PathVariable Long id, @Valid @RequestBody GalleryVideoSaveRequest request,
                                             @AuthenticationPrincipal UserPrincipal principal) {
@@ -71,14 +72,14 @@ public class AdminGalleryVideoController {
         return service.setActive(id, false, principal.id());
     }
 
-    @Operation(summary = "Delete, with its video and cover picture")
+    @Operation(summary = "Delete, with its files")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
         service.delete(id, principal.id());
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Put the videos in page order", description = "The ids in the order wanted.")
+    @Operation(summary = "Put the entries in page order", description = "The ids in the order wanted.")
     @PutMapping("/reorder")
     public Map<String, Integer> reorder(@Valid @RequestBody GalleryVideoReorderRequest request,
                                         @AuthenticationPrincipal UserPrincipal principal) {
@@ -91,6 +92,14 @@ public class AdminGalleryVideoController {
     public AdminGalleryVideoResponse uploadVideo(@PathVariable Long id, @RequestPart("file") MultipartFile file,
                                                  @AuthenticationPrincipal UserPrincipal principal) {
         return service.setFile(id, FileKind.VIDEO, file, principal.id());
+    }
+
+    @Operation(summary = "Upload a photo", description = "JPEG, PNG, WebP or AVIF, up to 5 MB. The entry becomes a "
+            + "photo: a video and its cover picture there before are removed.")
+    @PostMapping(value = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AdminGalleryVideoResponse uploadImage(@PathVariable Long id, @RequestPart("file") MultipartFile file,
+                                                 @AuthenticationPrincipal UserPrincipal principal) {
+        return service.setFile(id, FileKind.IMAGE, file, principal.id());
     }
 
     @Operation(summary = "Upload the cover picture", description = "JPEG, PNG, WebP or AVIF, up to 5 MB, 16:9 "

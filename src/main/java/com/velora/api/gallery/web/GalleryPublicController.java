@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Showroom (public)", description = "The videos of the «معرضنا» page. Public.")
+@Tag(name = "Showroom (public)", description = "The photos and videos of the «معرضنا» page. Public.")
 @RestController
 @RequestMapping("/api/v1/gallery")
 public class GalleryPublicController {
@@ -22,7 +22,8 @@ public class GalleryPublicController {
         this.service = service;
     }
 
-    @Operation(summary = "The videos to show, in page order", description = "Only videos that are on and have a file.")
+    @Operation(summary = "The photos and videos to show, in page order",
+            description = "Only entries that are on and have a file.")
     @GetMapping("/videos")
     public List<PublicGalleryVideoResponse> videos(HttpServletRequest request) {
         return service.showing(LocaleResolver.resolve(request));

@@ -2,9 +2,11 @@ package com.velora.api.marketing.web;
 
 import com.velora.api.catalog.web.LocaleResolver;
 import com.velora.api.marketing.dto.PublicAnnouncementResponse;
+import com.velora.api.marketing.dto.PublicDepartmentBannerResponse;
 import com.velora.api.marketing.dto.PublicHeroSlideResponse;
 import com.velora.api.marketing.dto.PublicPromotionResponse;
 import com.velora.api.marketing.service.AnnouncementService;
+import com.velora.api.marketing.service.DepartmentBannerService;
 import com.velora.api.marketing.service.HeroSlideService;
 import com.velora.api.marketing.service.PromotionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,12 +25,15 @@ public class MarketingPublicController {
     private final AnnouncementService announcementService;
     private final PromotionService promotionService;
     private final HeroSlideService heroSlideService;
+    private final DepartmentBannerService departmentBannerService;
 
     public MarketingPublicController(AnnouncementService announcementService, PromotionService promotionService,
-                                     HeroSlideService heroSlideService) {
+                                     HeroSlideService heroSlideService,
+                                     DepartmentBannerService departmentBannerService) {
         this.announcementService = announcementService;
         this.promotionService = promotionService;
         this.heroSlideService = heroSlideService;
+        this.departmentBannerService = departmentBannerService;
     }
 
     @Operation(summary = "The home page slides to show right now, in order",
@@ -37,6 +42,13 @@ public class MarketingPublicController {
     @GetMapping("/hero-slides/active")
     public List<PublicHeroSlideResponse> heroSlides(HttpServletRequest request) {
         return heroSlideService.active(LocaleResolver.resolve(request));
+    }
+
+    @Operation(summary = "What staff changed on the furniture and architectural banners",
+            description = "An absent field means the storefront keeps its built-in picture or words.")
+    @GetMapping("/department-banners")
+    public List<PublicDepartmentBannerResponse> departmentBanners(HttpServletRequest request) {
+        return departmentBannerService.published(LocaleResolver.resolve(request));
     }
 
     @Operation(summary = "The announcement messages to show right now, in order",

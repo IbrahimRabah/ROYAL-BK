@@ -107,6 +107,11 @@ public enum AuditAction {
 
     /** A home-page slide was created, edited, given an image, switched on or off, reordered or deleted. */
     HERO_SLIDE_CHANGED,
+
+    /** The furniture or architectural banner was given other words or another picture. */
+    DEPARTMENT_BANNER_CHANGED,
+
+    /** A photo or video of the «معرضنا» page was created, edited, given a file, switched, reordered or deleted. */
     GALLERY_VIDEO_CHANGED,
 
     /** Seller legal details changed — these end up printed on invoices. */

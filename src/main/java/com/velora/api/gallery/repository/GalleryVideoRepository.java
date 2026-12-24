@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface GalleryVideoRepository extends JpaRepository<GalleryVideo, Long> {
 
-    List<GalleryVideo> findByActiveTrueAndVideoKeyNotNullOrderByPositionAscIdAsc();
+    List<GalleryVideo> findByActiveTrueOrderByPositionAscIdAsc();
 
     List<GalleryVideo> findAllByOrderByPositionAscIdAsc();
 }

@@ -11,7 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** One video of the «معرضنا» (showroom) page. */
+/** One entry of the «معرضنا» (showroom) page: a video or a photo, never both. */
 @Entity
 @Table(name = "gallery_video")
 @Getter
@@ -23,7 +23,8 @@ public class GalleryVideo extends BaseAuditEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "title_ar", nullable = false, length = 150)
+    /** Optional: an entry may be shown without words. */
+    @Column(name = "title_ar", length = 150)
     private String titleAr;
 
     @Column(name = "title_en", length = 150)
@@ -35,13 +36,21 @@ public class GalleryVideo extends BaseAuditEntity {
     @Column(name = "description_en", length = 500)
     private String descriptionEn;
 
-    /** Storage key of the video (MP4, MOV or WebM); the video is not shown until one is uploaded. */
+    /** Storage key of the video (MP4, MOV or WebM); null for a photo, or until a file is uploaded. */
     @Column(name = "video_key", length = 500)
     private String videoKey;
 
     /** Storage key of the cover picture shown before the video plays; optional. */
     @Column(name = "poster_key", length = 500)
     private String posterKey;
+
+    /** Storage key of the photo; null for a video, or until a file is uploaded. */
+    @Column(name = "image_key", length = 500)
+    private String imageKey;
+
+    /** The shop or portfolio category it leads to; optional. */
+    @Column(name = "category_id")
+    private Long categoryId;
 
     @Column(name = "active", nullable = false)
     private boolean active = true;
@@ -52,8 +61,8 @@ public class GalleryVideo extends BaseAuditEntity {
     @Column(name = "created_by")
     private Long createdBy;
 
-    /** Whether visitors see it: switched on and with a video file. */
+    /** Whether visitors see it: switched on and with its video or photo. */
     public boolean isShowing() {
-        return active && videoKey != null;
+        return active && (videoKey != null || imageKey != null);
     }
 }
