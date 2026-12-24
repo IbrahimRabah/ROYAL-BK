@@ -193,6 +193,21 @@ public class ProductAdminService {
         return toResponse(productRepository.save(product));
     }
 
+    /**
+     * Brings an archived product back as a draft, so its price and stock are checked before it is
+     * published again. A product that is not archived is left as it is.
+     */
+    @Transactional
+    public ProductAdminResponse restore(Long id) {
+        Product product = load(id);
+        if (product.isArchived() || product.getStatus() == ProductStatus.ARCHIVED) {
+            product.setStatus(ProductStatus.DRAFT);
+            product.setArchivedAt(null);
+            log.info("Restored product id={}", id);
+        }
+        return toResponse(productRepository.save(product));
+    }
+
     /** Copies everything except the SKUs and stock, which must be unique. */
     @Transactional
     public ProductAdminResponse duplicate(Long id) {
