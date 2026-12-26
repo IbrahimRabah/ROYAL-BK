@@ -16,6 +16,8 @@ import com.velora.api.catalog.dto.admin.ProductUpdateRequest;
 import com.velora.api.catalog.dto.admin.SpecificationAdminResponse;
 import com.velora.api.catalog.dto.admin.TranslationRequest;
 import com.velora.api.catalog.dto.admin.TranslationResponse;
+import com.velora.api.catalog.label.domain.ProductLabel;
+import com.velora.api.catalog.label.repository.ProductLabelRepository;
 import com.velora.api.catalog.repository.AttributeRepository;
 import com.velora.api.catalog.repository.BrandRepository;
 import com.velora.api.catalog.repository.CategoryRepository;
@@ -61,15 +63,18 @@ public class ProductAdminService {
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final AttributeRepository attributeRepository;
+    private final ProductLabelRepository labelRepository;
 
     public ProductAdminService(ProductRepository productRepository,
                                CategoryRepository categoryRepository,
                                BrandRepository brandRepository,
-                               AttributeRepository attributeRepository) {
+                               AttributeRepository attributeRepository,
+                               ProductLabelRepository labelRepository) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
         this.attributeRepository = attributeRepository;
+        this.labelRepository = labelRepository;
     }
 
     // -------------------------------------------------------------------- create
@@ -96,6 +101,7 @@ public class ProductAdminService {
 
         applyTranslations(product, request.translations());
         applySpecifications(product, request.specifications());
+        applyLabels(product, request.labelIds());
 
         Product saved = productRepository.save(product);
         log.info("Created product id={} slug={}", saved.getId(), saved.getSlug());
@@ -143,6 +149,7 @@ public class ProductAdminService {
         if (request.specifications() != null) {
             applySpecifications(product, request.specifications());
         }
+        applyLabels(product, request.labelIds());
 
         return toResponse(productRepository.save(product));
     }
@@ -463,6 +470,20 @@ public class ProductAdminService {
                         "Brand not found: " + id));
     }
 
+    /** Null leaves the labels as they are; anything else is the whole set. */
+    private void applyLabels(Product product, List<Long> labelIds) {
+        if (labelIds == null) {
+            return;
+        }
+        Set<Long> wanted = Set.copyOf(labelIds);
+        List<ProductLabel> labels = labelRepository.findAllById(wanted);
+        if (labels.size() != wanted.size()) {
+            throw new BusinessException(ErrorCode.PRODUCT_LABEL_NOT_FOUND);
+        }
+        product.getLabels().removeIf(l -> !wanted.contains(l.getId()));
+        product.getLabels().addAll(labels);
+    }
+
     private ProductAdminResponse toResponse(Product product) {
         List<String> warnings = new ArrayList<>();
         if (product.isReadyMade() && product.getVariants().isEmpty()) {
@@ -518,6 +539,7 @@ public class ProductAdminService {
                 product.isRequiresAssembly(),
                 product.getAssemblyFee(),
                 specifications,
+                product.getLabels().stream().map(ProductLabel::getId).sorted().toList(),
                 product.getVariants().size(),
                 product.getImages().size(),
                 product.getMinPrice(),

@@ -74,6 +74,7 @@ public enum ErrorCode {
     PROMOTION_ALREADY_ENDED("This discount has already ended. Change its dates first", HttpStatus.CONFLICT),
     ANNOUNCEMENT_NOT_FOUND("Announcement not found", HttpStatus.NOT_FOUND),
     HERO_SLIDE_NOT_FOUND("Slide not found", HttpStatus.NOT_FOUND),
+    PRODUCT_LABEL_NOT_FOUND("Label not found", HttpStatus.NOT_FOUND),
     GALLERY_VIDEO_NOT_FOUND("Video not found", HttpStatus.NOT_FOUND),
 
     // ---- identity ----

@@ -114,6 +114,9 @@ public enum AuditAction {
     /** A photo or video of the «معرضنا» page was created, edited, given a file, switched, reordered or deleted. */
     GALLERY_VIDEO_CHANGED,
 
+    /** A product label was created, edited, switched, reordered or deleted, or products were put under it or taken out. */
+    PRODUCT_LABEL_CHANGED,
+
     /** Seller legal details changed — these end up printed on invoices. */
     STORE_PROFILE_CHANGED;
 

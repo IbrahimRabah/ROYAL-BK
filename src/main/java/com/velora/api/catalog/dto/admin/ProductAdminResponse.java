@@ -40,6 +40,8 @@ public record ProductAdminResponse(
                 + "response missing this field would round-trip as the specifications being "
                 + "cleared, exactly like translations.")
         List<SpecificationAdminResponse> specifications,
+        @Schema(description = "The labels the product is under, switched off ones included")
+        List<Long> labelIds,
         int variantCount,
         int imageCount,
         BigDecimal minPrice,

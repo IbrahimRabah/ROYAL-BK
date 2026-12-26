@@ -2,8 +2,10 @@ package com.velora.api.catalog.dto;
 
 import com.velora.api.catalog.domain.FulfillmentType;
 import com.velora.api.catalog.domain.ShippingSizeClass;
+import com.velora.api.catalog.label.dto.ProductBadgeResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
+import java.util.List;
 
 /** The product card in a grid. Deliberately small — a category page loads 24 of these. */
 @Schema(description = "Product card")
@@ -43,6 +45,8 @@ public record ProductSummaryResponse(
         @io.swagger.v3.oas.annotations.media.Schema(description = "When the running promotion that lowers this price ends; absent when none applies")
         java.time.OffsetDateTime saleEndsAt,
         @io.swagger.v3.oas.annotations.media.Schema(description = "The one specification chosen to show on the card (attribute marked showOnCard); absent when none applies")
-        SpecificationResponse cardSpec
+        SpecificationResponse cardSpec,
+        @Schema(description = "The labels shown as badges on the card, in display order; empty when there are none")
+        List<ProductBadgeResponse> labels
 ) {
 }

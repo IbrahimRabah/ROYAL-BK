@@ -99,6 +99,25 @@ public final class ProductSpecifications {
         return (root, query, cb) -> cb.lessThan(root.<BigDecimal>get("effectiveMinPrice"), root.<BigDecimal>get("minPrice"));
     }
 
+    /** The products of a label, for the storefront: nothing while the label is switched off. */
+    public static Specification<Product> hasLabel(Long labelId) {
+        if (labelId == null) {
+            return alwaysTrue();
+        }
+        return (root, query, cb) -> {
+            // At most one row per product: the pair (product, label) is the key of the link table.
+            var label = root.join("labels", JoinType.INNER);
+            return cb.and(cb.equal(label.get("id"), labelId), cb.isTrue(label.get("active")));
+        };
+    }
+
+    /** The products of a label, for staff: whether it is switched on or not, archived products left out. */
+    public static Specification<Product> carriesLabel(Long labelId) {
+        return (root, query, cb) -> cb.and(
+                cb.equal(root.join("labels", JoinType.INNER).get("id"), labelId),
+                cb.isNull(root.get("archivedAt")));
+    }
+
     public static Specification<Product> hasFulfillmentType(FulfillmentType fulfillmentType) {
         if (fulfillmentType == null) {
             return alwaysTrue();

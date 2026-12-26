@@ -45,8 +45,21 @@ public record ProductUpdateRequest(
                 + "charged while requiresAssembly is true.")
         @DecimalMin(value = "0", message = "The assembly fee cannot be negative")
         @Digits(integer = 15, fraction = 4)
-        BigDecimal assemblyFee
+        BigDecimal assemblyFee,
+
+        @Schema(description = "Every label the product is under. Omit to leave unchanged; an empty list removes them all")
+        List<@NotNull Long> labelIds
 ) {
+
+    /** Without labels: what every caller did before they existed. */
+    public ProductUpdateRequest(Long categoryId, Long brandId, String slug,
+                                List<TranslationRequest> translations, boolean featured,
+                                boolean newArrival, List<ProductCreateRequest.SpecificationRequest> specifications,
+                                FulfillmentType fulfillmentType, ShippingSizeClass shippingSizeClass,
+                                Boolean requiresAssembly, BigDecimal assemblyFee) {
+        this(categoryId, brandId, slug, translations, featured, newArrival, specifications,
+                fulfillmentType, shippingSizeClass, requiresAssembly, assemblyFee, null);
+    }
 
     /** An update that leaves assembly alone: what every caller did before the fee existed. */
     public ProductUpdateRequest(Long categoryId, Long brandId, String slug,
@@ -55,6 +68,6 @@ public record ProductUpdateRequest(
                                 List<ProductCreateRequest.SpecificationRequest> specifications,
                                 FulfillmentType fulfillmentType, ShippingSizeClass shippingSizeClass) {
         this(categoryId, brandId, slug, translations, featured, newArrival, specifications,
-                fulfillmentType, shippingSizeClass, null, null);
+                fulfillmentType, shippingSizeClass, null, null, null);
     }
 }

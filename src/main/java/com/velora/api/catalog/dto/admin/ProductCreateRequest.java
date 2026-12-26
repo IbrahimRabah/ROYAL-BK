@@ -48,8 +48,21 @@ public record ProductCreateRequest(
                 + "requiresAssembly is true.")
         @DecimalMin(value = "0", message = "The assembly fee cannot be negative")
         @Digits(integer = 15, fraction = 4)
-        BigDecimal assemblyFee
+        BigDecimal assemblyFee,
+
+        @Schema(description = "The labels to put the product under")
+        List<@NotNull Long> labelIds
 ) {
+
+    /** Without labels: what every caller did before they existed. */
+    public ProductCreateRequest(Long categoryId, Long brandId, String slug,
+                                List<TranslationRequest> translations, boolean featured,
+                                boolean newArrival, List<SpecificationRequest> specifications,
+                                FulfillmentType fulfillmentType, ShippingSizeClass shippingSizeClass,
+                                Boolean requiresAssembly, BigDecimal assemblyFee) {
+        this(categoryId, brandId, slug, translations, featured, newArrival, specifications,
+                fulfillmentType, shippingSizeClass, requiresAssembly, assemblyFee, null);
+    }
 
     /** A product with no assembly: what every caller did before the fee existed. */
     public ProductCreateRequest(Long categoryId, Long brandId, String slug,
@@ -57,7 +70,7 @@ public record ProductCreateRequest(
                                 boolean newArrival, List<SpecificationRequest> specifications,
                                 FulfillmentType fulfillmentType, ShippingSizeClass shippingSizeClass) {
         this(categoryId, brandId, slug, translations, featured, newArrival, specifications,
-                fulfillmentType, shippingSizeClass, null, null);
+                fulfillmentType, shippingSizeClass, null, null, null);
     }
 
     @Schema(description = "One specification row")

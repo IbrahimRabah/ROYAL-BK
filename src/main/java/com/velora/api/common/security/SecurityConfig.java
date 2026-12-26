@@ -63,6 +63,7 @@ public class SecurityConfig {
     /** Storefront browsing — public for GET only. */
     private static final String[] PUBLIC_GET_PATHS = {
             "/api/v1/products/**",
+            "/api/v1/product-labels",
             "/api/v1/categories/**",
             "/api/v1/brands/**",
             "/api/v1/portfolio/**",

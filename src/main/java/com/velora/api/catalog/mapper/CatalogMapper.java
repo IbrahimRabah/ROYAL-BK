@@ -19,6 +19,8 @@ import com.velora.api.catalog.dto.ProductSummaryResponse;
 import com.velora.api.catalog.dto.SpecificationResponse;
 import com.velora.api.catalog.dto.VariantOptionResponse;
 import com.velora.api.catalog.dto.VariantResponse;
+import com.velora.api.catalog.label.domain.ProductLabel;
+import com.velora.api.catalog.label.dto.ProductBadgeResponse;
 import com.velora.api.common.storage.StorageService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -86,7 +88,17 @@ public class CatalogMapper {
                 product.getRatingAvg(),
                 product.getRatingCount(),
                 onSale == null ? null : onSale.endsAt(),
-                cardSpec(product, locale));
+                cardSpec(product, locale),
+                badges(product, locale));
+    }
+
+    /** The active labels that are badges, in the order staff gave them. */
+    private static List<ProductBadgeResponse> badges(Product product, String locale) {
+        return product.getLabels().stream()
+                .filter(l -> l.isActive() && l.isShowAsBadge())
+                .sorted(Comparator.comparing(ProductLabel::getPosition).thenComparing(ProductLabel::getId))
+                .map(l -> new ProductBadgeResponse(l.getId(), l.nameFor(locale), l.getTheme().name()))
+                .toList();
     }
 
     /** The first specification, by display order, whose attribute is marked to show on the card. */
@@ -144,6 +156,7 @@ public class CatalogMapper {
                 product.getRatingCount(),
                 sale == null ? null : new ProductDetailResponse.SaleResponse(sale.promotionId(),
                         sale.promotionName(locale), sale.percent(), sale.endsAt()),
+                badges(product, locale),
                 new ProductDetailResponse.SeoResponse(
                         translation == null ? null : translation.getMetaTitle(),
                         translation == null ? null : translation.getMetaDescription(),

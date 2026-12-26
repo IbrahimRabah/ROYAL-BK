@@ -43,6 +43,9 @@ public record ProductFilterRequest(
         @Schema(description = "Only products that are cheaper right now because of a running promotion")
         Boolean onSale,
 
+        @Schema(description = "Only products under this label; none while the label is switched off")
+        Long labelId,
+
         @Schema(example = "newest",
                 allowableValues = {"newest", "price_asc", "price_desc", "name"})
         String sort

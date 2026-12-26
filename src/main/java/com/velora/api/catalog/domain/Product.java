@@ -1,5 +1,6 @@
 package com.velora.api.catalog.domain;
 
+import com.velora.api.catalog.label.domain.ProductLabel;
 import com.velora.api.common.audit.BaseAuditEntity;
 import com.velora.api.common.util.MoneyUtils;
 import jakarta.persistence.CascadeType;
@@ -12,6 +13,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapKey;
 import jakarta.persistence.OneToMany;
@@ -21,8 +24,10 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -119,6 +124,12 @@ public class Product extends BaseAuditEntity {
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductAttributeValue> specifications = new ArrayList<>();
+
+    /** The labels staff put this product under. Loaded in batches (default_batch_fetch_size), not one query per card. */
+    @ManyToMany
+    @JoinTable(name = "product_label_item", joinColumns = @JoinColumn(name = "product_id"),
+            inverseJoinColumns = @JoinColumn(name = "label_id"))
+    private Set<ProductLabel> labels = new LinkedHashSet<>();
 
     /*
      * The three fields below are computed by the database, not stored.

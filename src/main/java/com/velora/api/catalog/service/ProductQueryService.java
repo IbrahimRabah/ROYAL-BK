@@ -71,6 +71,7 @@ public class ProductQueryService {
                 .and(ProductSpecifications.isNewArrival(filter.newArrival()))
                 .and(ProductSpecifications.hasFulfillmentType(filter.fulfillmentType()))
                 .and(ProductSpecifications.onSale(filter.onSale()))
+                .and(ProductSpecifications.hasLabel(filter.labelId()))
                 .and(ProductSpecifications.matches(filter.q(), locale));
 
         Pageable effective = applySort(pageable, filter.sortOrDefault());
@@ -109,13 +110,13 @@ public class ProductQueryService {
 
     public PageResponse<ProductSummaryResponse> findFeatured(Pageable pageable, String locale) {
         ProductFilterRequest filter = new ProductFilterRequest(
-                null, null, null, null, null, null, true, true, null, null, null, "newest");
+                null, null, null, null, null, null, true, true, null, null, null, null, "newest");
         return search(filter, pageable, locale);
     }
 
     public PageResponse<ProductSummaryResponse> findNewArrivals(Pageable pageable, String locale) {
         ProductFilterRequest filter = new ProductFilterRequest(
-                null, null, null, null, null, null, true, null, true, null, null, "newest");
+                null, null, null, null, null, null, true, null, true, null, null, null, "newest");
         return search(filter, pageable, locale);
     }
 

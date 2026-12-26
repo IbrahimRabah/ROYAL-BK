@@ -2,6 +2,7 @@ package com.velora.api.catalog.dto;
 
 import com.velora.api.catalog.domain.FulfillmentType;
 import com.velora.api.catalog.domain.ShippingSizeClass;
+import com.velora.api.catalog.label.dto.ProductBadgeResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.List;
@@ -46,6 +47,8 @@ public record ProductDetailResponse(
         Integer ratingCount,
         @Schema(description = "The running promotion that lowers a price of this product; absent when none applies")
         SaleResponse sale,
+        @Schema(description = "The labels shown as badges, in display order; empty when there are none")
+        List<ProductBadgeResponse> labels,
         SeoResponse seo
 ) {
 
