@@ -89,7 +89,8 @@ public class CatalogMapper {
                 product.getRatingCount(),
                 onSale == null ? null : onSale.endsAt(),
                 cardSpec(product, locale),
-                badges(product, locale));
+                badges(product, locale),
+                cheapest == null ? null : cheapest.getSku());
     }
 
     /** The active labels that are badges, in the order staff gave them. */

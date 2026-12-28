@@ -47,6 +47,8 @@ public record ProductSummaryResponse(
         @io.swagger.v3.oas.annotations.media.Schema(description = "The one specification chosen to show on the card (attribute marked showOnCard); absent when none applies")
         SpecificationResponse cardSpec,
         @Schema(description = "The labels shown as badges on the card, in display order; empty when there are none")
-        List<ProductBadgeResponse> labels
+        List<ProductBadgeResponse> labels,
+        @Schema(description = "SKU of the variant whose price the card shows; absent when none is active")
+        String sku
 ) {
 }
