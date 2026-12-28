@@ -50,6 +50,7 @@ class MetaProductFeedIntegrationTest {
     @AfterEach
     void cleanUp() {
         jdbc.update("DELETE FROM promotion WHERE name_ar = ?", tag);
+        jdbc.update("DELETE FROM product_label WHERE name_ar LIKE ?", "%" + tag);
         pricing.invalidate();
         for (Long id : productIds) {
             jdbc.update("DELETE FROM inventory WHERE variant_id IN (SELECT id FROM product_variant WHERE product_id = ?)", id);
@@ -130,6 +131,23 @@ class MetaProductFeedIntegrationTest {
     }
 
     @Test
+    @DisplayName("Active labels and the new-arrival mark go out as custom labels, to build product sets on")
+    void customLabels() throws Exception {
+        long marked = product("marked", "ACTIVE", true);
+        variant(marked, "MARKED", "10", null, 5);
+        variant(product("plain", "ACTIVE", true), "PLAIN", "10", null, 5);
+        jdbc.update("UPDATE product SET is_new_arrival = 1 WHERE id = ?", marked);
+        label(marked, "عروض", true, 2);
+        label(marked, "الاكثر مبيعا", true, 1);
+        label(marked, "متوقف", false, 0);
+
+        assertThat(text(item("MARKED"), "g:custom_label_0")).isEqualTo("الاكثر مبيعا" + tag + " | عروض" + tag);
+        assertThat(text(item("MARKED"), "g:custom_label_1")).isEqualTo("وصل حديثا");
+        assertThat(text(item("PLAIN"), "g:custom_label_0")).isNull();
+        assertThat(text(item("PLAIN"), "g:custom_label_1")).isNull();
+    }
+
+    @Test
     @DisplayName("Meta reads the file without signing in")
     void isPublic() throws Exception {
         MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build()
@@ -180,6 +198,13 @@ class MetaProductFeedIntegrationTest {
                     id, "feed/" + name + ".jpg");
         }
         return id;
+    }
+
+    private void label(long product, String name, boolean active, int position) {
+        jdbc.update("INSERT INTO product_label (name_ar, theme, is_active, position, created_at, updated_at) "
+                + "VALUES (?, 'RED', ?, ?, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET())", name + tag, active, position);
+        jdbc.update("INSERT INTO product_label_item (product_id, label_id) SELECT ?, id FROM product_label "
+                + "WHERE name_ar = ?", product, name + tag);
     }
 
     private void variant(long product, String suffix, String price, String was, int stock) {

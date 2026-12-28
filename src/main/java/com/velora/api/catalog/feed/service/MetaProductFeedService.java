@@ -6,6 +6,7 @@ import com.velora.api.catalog.domain.ProductImage;
 import com.velora.api.catalog.domain.ProductTranslation;
 import com.velora.api.catalog.domain.ProductVariant;
 import com.velora.api.catalog.domain.VariantStatus;
+import com.velora.api.catalog.label.domain.ProductLabel;
 import com.velora.api.catalog.mapper.CatalogMapper;
 import com.velora.api.catalog.repository.ProductRepository;
 import com.velora.api.catalog.spec.ProductSpecifications;
@@ -39,6 +40,7 @@ public class MetaProductFeedService {
 
     private static final String LOCALE = "ar";
     private static final String STORE = "Royal Iron";
+    private static final String NEW_ARRIVAL = "وصل حديثا";
     private static final int MAX_TITLE = 200;
     private static final int MAX_DESCRIPTION = 9_999;
     private static final int MAX_TEXT = 200;
@@ -111,6 +113,8 @@ public class MetaProductFeedService {
         images.stream().skip(1).limit(MAX_EXTRA_IMAGES).forEach(url -> tag(xml, "g:additional_image_link", url));
         tag(xml, "g:brand", product.getBrand() == null ? STORE : product.getBrand().nameFor(LOCALE));
         tag(xml, "g:product_type", categoryPath(product.getCategory()));
+        tag(xml, "g:custom_label_0", labels(product));
+        tag(xml, "g:custom_label_1", product.isNewArrival() ? NEW_ARRIVAL : null);
         String colour = variant.getAttributeValues().stream()
                 .filter(v -> "COLOR".equals(v.getAttribute().getCode()))
                 .map(v -> v.getAttributeValue().nameFor(LOCALE))
@@ -146,6 +150,18 @@ public class MetaProductFeedService {
         return catalogMapper.buildBreadcrumb(category, LOCALE).stream()
                 .map(c -> c.name())
                 .collect(Collectors.joining(" > "));
+    }
+
+    /**
+     * The active labels staff gave the product. All in one field, so that a product set is found with «contains» and
+     * does not depend on how many other labels a product has.
+     */
+    private static String labels(Product product) {
+        return product.getLabels().stream()
+                .filter(ProductLabel::isActive)
+                .sorted(Comparator.comparing(ProductLabel::getPosition).thenComparing(ProductLabel::getId))
+                .map(l -> l.nameFor(LOCALE).strip())
+                .collect(Collectors.joining(" | "));
     }
 
     private static String specification(Product product, String code) {
