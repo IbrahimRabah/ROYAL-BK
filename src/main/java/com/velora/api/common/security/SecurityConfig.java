@@ -75,6 +75,7 @@ public class SecurityConfig {
             "/api/v1/gallery/**",
             "/api/v1/promotions/**",
             "/api/v1/seo/**",
+            "/api/v1/feeds/**",
             "/api/v1/variants/*/availability",
             "/api/v1/geo/**",
             "/api/v1/shipping/governorates",
